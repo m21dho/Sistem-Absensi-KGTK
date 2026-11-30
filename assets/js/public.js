@@ -33,8 +33,54 @@
 	var JENIS_GTK = ['Guru', 'Kepala Sekolah', 'Kepala Sekolah Mentor', 'Pengawas Sekolah', 'Tenaga Administrasi Sekolah', 'Tenaga Didik', 'Dinas Pendidikan', 'Lainnya'];
 	var JABATAN = ['Guru', 'Kepala Sekolah', 'Kepala Sekolah Mentor', 'Pengawas Sekolah', 'Tenaga Administrasi Sekolah', 'Tenaga Didik', 'Dinas Pendidikan', 'Lainnya'];
 	var JENIS_KELAMIN = ['Laki-laki', 'Perempuan'];
-	var PENDIDIKAN = ['SMA/SMK Sederajat', 'D3', 'D4 / S1', 'S2', 'S3'];
+	var PENDIDIKAN = ['SD', 'SMP', 'SMA/SMK Sederajat', 'D1', 'D2', 'D3', 'D4', 'S1', 'S2', 'S3'];
 	var AGAMA = ['Islam', 'Kristen Protestan', 'Kristen Katolik', 'Katolik', 'Hindu', 'Buddha', 'Khonghucu'];
+	var PANGKAT_GOLONGAN = [
+		'I/a – Juru Muda',
+		'I/b – Juru Muda Tingkat I',
+		'I/c – Juru',
+		'I/d – Juru Tingkat I',
+		'II/a – Pengatur Muda',
+		'II/b – Pengatur Muda Tingkat I',
+		'II/c – Pengatur',
+		'II/d – Pengatur Tingkat I',
+		'III/a – Penata Muda',
+		'III/b – Penata Muda Tingkat I',
+		'III/c – Penata',
+		'III/d – Penata Tingkat I',
+		'IV/a – Pembina',
+		'IV/b – Pembina Tingkat I',
+		'IV/c – Pembina Utama Muda',
+		'IV/d – Pembina Utama Madya',
+		'IV/e – Pembina Utama',
+		'Non-ASN'
+	];
+
+	function resolvePangkatSelect(rawVal) {
+		var s = String(rawVal || '').trim();
+		var selectedVal = s;
+		if (s === '-' || /^non[\s-]*asn$/i.test(s)) {
+			selectedVal = 'Non-ASN';
+		} else if (s && PANGKAT_GOLONGAN.indexOf(s) === -1) {
+			var m = s.match(/\b(IV\/[a-e]|III\/[a-d]|II\/[a-d]|I\/[a-d])\b/i);
+			if (m) {
+				var codeLow = m[1].toLowerCase();
+				for (var i = 0; i < PANGKAT_GOLONGAN.length; i++) {
+					if (PANGKAT_GOLONGAN[i].toLowerCase().indexOf(codeLow + ' ') === 0) {
+						selectedVal = PANGKAT_GOLONGAN[i];
+						break;
+					}
+				}
+			}
+		}
+		var opts = [{ value: '', text: '-- Pilih Pangkat / Golongan --' }].concat(
+			PANGKAT_GOLONGAN.map(function (pg) { return { value: pg, text: pg }; })
+		);
+		if (selectedVal && PANGKAT_GOLONGAN.indexOf(selectedVal) === -1) {
+			opts.push({ value: selectedVal, text: selectedVal });
+		}
+		return { opts: opts, value: selectedVal };
+	}
 
 	function formatNamaGelar(nama, gd, gb) {
 		nama = (nama || '').trim();
@@ -367,18 +413,18 @@
 	/** Format Kop resmi Kemendikdasmen */
 	function getKopHtml() {
 		var logoImg = (C && C.logoUrl)
-			? '<img src="' + esc(C.logoUrl) + '" style="max-height:74px;width:auto;display:inline-block;vertical-align:middle;" alt="Kemendikdasmen" />'
+			? '<img src="' + esc(C.logoUrl) + '" style="height:76px;max-height:76px;width:auto;display:inline-block;vertical-align:middle;" alt="Kemendikdasmen" />'
 			: '';
 		var headerSrc = (C && C.headerUrl) ? C.headerUrl : ((C && C.logoUrl) ? C.logoUrl.replace('logo-kemendikdasmen.svg', 'header-kemendikdasmen.png') : '');
 		var headerImg = headerSrc
-			? '<img src="' + esc(headerSrc) + '" style="max-height:80px;width:auto;display:inline-block;vertical-align:middle;" alt="Kementerian Pendidikan Dasar dan Menengah" />'
+			? '<img src="' + esc(headerSrc) + '" style="height:76px;max-height:76px;width:auto;display:inline-block;vertical-align:middle;" alt="Kementerian Pendidikan Dasar dan Menengah" />'
 			: '';
-		return '<div class="kgtk-kop-wrap" style="width:100%;text-align:center;margin:0 auto 16px;">' +
-			'<table class="kgtk-kop-tbl" align="center" style="width:100%;max-width:760px;margin:0 auto;border-collapse:collapse;border:0;">' +
+		return '<div class="kgtk-kop-wrap" style="width:100%;text-align:center;margin:0 auto 14px;">' +
+			'<table class="kgtk-kop-tbl" align="center" style="width:100%;margin:0 auto;border-collapse:collapse;border:0;">' +
 			'<tr>' +
-			'<td style="width:49%;vertical-align:middle;padding:0 14px 0 0;border:0;text-align:right;">' + logoImg + '</td>' +
-			'<td class="kgtk-kop-line" style="width:1px;max-width:1px;min-width:1px;background-color:#0083C4;padding:0;border:0;font-size:1px;line-height:1px;">&nbsp;</td>' +
-			'<td style="width:49%;vertical-align:middle;padding:0 0 0 16px;border:0;text-align:left;">' + headerImg + '</td>' +
+			'<td class="kgtk-kop-left" style="width:49%;vertical-align:middle;padding:0 10px 0 0;border:0;text-align:right;">' + logoImg + '</td>' +
+			'<td class="kgtk-kop-line" style="width:1.5px;max-width:1.5px;min-width:1.5px;background-color:#0083C4;padding:0;border:0;vertical-align:middle;-webkit-print-color-adjust:exact;print-color-adjust:exact;"><div style="width:1.5px;height:62px;background-color:#0083C4;font-size:1px;line-height:1px;-webkit-print-color-adjust:exact;print-color-adjust:exact;">&nbsp;</div></td>' +
+			'<td class="kgtk-kop-right" style="width:49%;vertical-align:middle;padding:0 0 0 10px;border:0;text-align:left;">' + headerImg + '</td>' +
 			'</tr></table>' +
 			'</div>';
 	}
@@ -470,25 +516,28 @@
 		var html = '<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><title>&nbsp;</title>' +
 			'<style>' +
 			'@page{size:A4 portrait;margin:0!important}' +
-			'body{font-family:\'Times New Roman\',Times,Georgia,serif;margin:0!important;padding:1.5cm 2.2cm 1.5cm 2.8cm!important;box-sizing:border-box!important;color:#000;line-height:1.35;background:#fff}' +
+			'body{font-family:\'Times New Roman\',Times,Georgia,serif;margin:0!important;padding:1.2cm 1.5cm 1.2cm 1.5cm!important;box-sizing:border-box!important;color:#000;line-height:1.35;background:#fff}' +
 			'.kgtk-kop-wrap{width:100%;text-align:center;margin:0 auto 14px}' +
-			'.kgtk-kop-tbl{margin:0 auto;border-collapse:collapse;border:0;width:100%;max-width:760px}' +
+			'.kgtk-kop-tbl{margin:0 auto;border-collapse:collapse;border:0;width:100%}' +
 			'.kgtk-kop-tbl td{border:0!important;vertical-align:middle}' +
-			'.title-box{text-align:center;margin:6pt 0 10pt;font-family:\'Times New Roman\',Times,Georgia,serif}' +
+			'.kgtk-kop-tbl td.kgtk-kop-left{width:49%!important;text-align:right!important;padding:0 10px 0 0!important}' +
+			'.kgtk-kop-tbl td.kgtk-kop-right{width:49%!important;text-align:left!important;padding:0 0 0 10px!important}' +
+			'.kgtk-kop-tbl img{height:76px!important;max-height:76px!important;width:auto!important;display:inline-block!important;vertical-align:middle!important}' +
+			'.title-box{width:85%;text-align:center;margin:6pt auto 10pt;font-family:\'Times New Roman\',Times,Georgia,serif}' +
 			'.title-main{font-size:15pt;font-weight:bold;text-transform:uppercase;margin-bottom:4px;letter-spacing:0.5px}' +
 			'.title-sub{font-size:13pt;line-height:1.3;margin-bottom:2px;font-weight:bold}' +
 			'.title-date{font-size:13pt;margin-bottom:2px}' +
 			'.title-loc{font-size:13pt;margin-bottom:10pt}' +
-			'table.bio-box{width:100%;border-collapse:collapse;border:1.5px solid #000;margin-bottom:14px}' +
+			'table.bio-box{width:85%;border-collapse:collapse;border:1.5px solid #000;margin:0 auto 14px}' +
 			'table.bio-box td{padding:3.5px 10px;font-size:11.5pt;vertical-align:top;border:0!important}' +
 			'td.lbl{width:34%}' +
 			'td.sep{width:3%;text-align:center}' +
 			'td.val{width:63%}' +
-			'table.ttd-tbl{width:100%;border-collapse:collapse;margin-top:10px}' +
+			'table.ttd-tbl{width:85%;border-collapse:collapse;margin:10px auto 0}' +
 			'table.ttd-tbl td{border:0!important;vertical-align:top}' +
 			'td.ttd-right{width:250px;text-align:center;font-size:12pt}' +
 			'.space{height:50px}' +
-			'@media print{body{padding:1.5cm 2.2cm 1.5cm 2.8cm!important}}' +
+			'@media print{body{padding:1.2cm 1.5cm 1.2cm 1.5cm!important}}' +
 			'</style></head><body>' +
 			kop +
 			'<div class="title-box">' +
@@ -511,7 +560,7 @@
 	}
 
 	/* ---------- kerangka ---------- */
-	var STEPS = ['Kode pelatihan', 'Identitas (NIK)', 'Biodata'];
+	var STEPS = ['Kode pelatihan', 'Identitas (NIK / NIP)', 'Biodata'];
 	var LABELS = {
 		loading: 'Memuat',
 		beranda: 'Web Portal KGTK',
@@ -1004,26 +1053,35 @@
 			go('kode');
 		});
 
-		var f = field('NIK (16 digit) *', 'nik', {
+		var activeType = (S.idType === 'nip') ? 'nip' : 'nik';
+		var initVal = activeType === 'nip' ? (S.nip || '') : (S.nik || '');
+
+		var tabNik = el('button', { type: 'button', class: 'kgtk-id-tab' + (activeType === 'nik' ? ' is-active' : ''), text: '🪪 Gunakan NIK (16 Digit)' });
+		var tabNip = el('button', { type: 'button', class: 'kgtk-id-tab' + (activeType === 'nip' ? ' is-active' : ''), text: '👔 Gunakan NIP (18 Digit)' });
+		var idTabs = el('div', { class: 'kgtk-id-tabs', role: 'tablist', 'aria-label': 'Pilih jenis nomor identitas' }, [tabNik, tabNip]);
+
+		var f = field(activeType === 'nip' ? 'NIP (18 digit) *' : 'NIK (16 digit) *', 'nik', {
 			type: 'text',
 			inputmode: 'numeric',
-			maxlength: 16,
+			maxlength: 18,
 			autocomplete: 'off',
 			pattern: '[0-9]*',
-			placeholder: 'Contoh: 2171012345678901 (16 digit angka)',
+			placeholder: activeType === 'nip' ? 'Contoh: 199602082025211022 (18 digit angka)' : 'Contoh: 2171012345678901 (16 digit angka)',
 			required: true
-		}, S.nik);
+		}, initVal);
 
-		// Badge penghitung digit NIK secara real-time agar interaktif
+		// Badge penghitung digit NIK/NIP secara real-time agar interaktif
 		var digitCounter = el('span', { class: 'kgtk-nik-counter' });
 		function updateNikCounter() {
+			var targetLen = (activeType === 'nip') ? 18 : 16;
+			var typeLabel = (activeType === 'nip') ? 'NIP' : 'NIK';
 			var len = (f.input.value || '').length;
-			if (len === 16) {
-				digitCounter.textContent = '✓ 16 / 16 digit lengkap';
+			if (len === targetLen) {
+				digitCounter.textContent = '✓ ' + targetLen + ' / ' + targetLen + ' digit ' + typeLabel + ' lengkap';
 				digitCounter.className = 'kgtk-nik-counter is-complete';
 				f.input.classList.add('is-valid-nik');
 			} else {
-				digitCounter.textContent = len + ' / 16 digit';
+				digitCounter.textContent = len + ' / ' + targetLen + ' digit';
 				digitCounter.className = 'kgtk-nik-counter';
 				f.input.classList.remove('is-valid-nik');
 			}
@@ -1035,6 +1093,30 @@
 			lblRow.appendChild(lblSpan);
 			lblRow.appendChild(digitCounter);
 		}
+
+		function applyIdMode(mode) {
+			activeType = (mode === 'nip') ? 'nip' : 'nik';
+			tabNik.classList.toggle('is-active', activeType === 'nik');
+			tabNip.classList.toggle('is-active', activeType === 'nip');
+			if (lblSpan) {
+				lblSpan.textContent = (activeType === 'nip') ? 'NIP (18 digit) *' : 'NIK (16 digit) *';
+			}
+			f.input.placeholder = (activeType === 'nip')
+				? 'Contoh: 199602082025211022 (18 digit angka)'
+				: 'Contoh: 2171012345678901 (16 digit angka)';
+			if (activeType === 'nik' && f.input.value.length > 16) {
+				f.input.value = f.input.value.slice(0, 16);
+			}
+			updateNikCounter();
+		}
+		tabNik.addEventListener('click', function () {
+			applyIdMode('nik');
+			f.input.focus();
+		});
+		tabNip.addEventListener('click', function () {
+			applyIdMode('nip');
+			f.input.focus();
+		});
 		updateNikCounter();
 
 		var err = errBox();
@@ -1058,44 +1140,60 @@
 			el('div', { class: 'kgtk-card-header-clean' }, [
 				iconSvgNik,
 				el('div', {}, [
-					el('h2', { text: isAcara ? 'Verifikasi Identitas (NIK)' : 'Masukkan Nomor Induk Kependudukan (NIK)' }),
-					el('p', { class: 'kgtk-card-desc', text: isAcara ? 'Ketik 16 digit NIK sesuai KTP Anda. Sistem otomatis mengecek apakah data Anda sudah tersimpan.' : 'Ketik 16 digit NIK sesuai KTP Anda. Sistem otomatis mengecek apakah Anda sudah pernah mendaftar sebelumnya.' })
+					el('h2', { text: isAcara ? 'Verifikasi Identitas (NIK / NIP)' : 'Masukkan Nomor Identitas (NIK / NIP)' }),
+					el('p', { class: 'kgtk-card-desc', text: isAcara ? 'Ketik 16 digit NIK atau 18 digit NIP Anda. Sistem otomatis mengecek apakah data Anda sudah tersimpan.' : 'Ketik 16 digit NIK atau 18 digit NIP Anda. Sistem otomatis mengecek apakah Anda sudah pernah mendaftar sebelumnya.' })
 				])
 			]),
 			noticeBox,
 			err,
+			idTabs,
 			f.wrap,
 			btn
 		]);
 
 		f.input.addEventListener('input', function () {
-			f.input.value = f.input.value.replace(/\D/g, '').slice(0, 16);
+			f.input.value = f.input.value.replace(/\D/g, '').slice(0, 18);
+			// Auto-switch ke mode NIP jika mengetik/paste lebih dari 16 angka
+			if (activeType === 'nik' && f.input.value.length > 16) {
+				applyIdMode('nip');
+			} else {
+				updateNikCounter();
+			}
 			S.verifTipe = '';
 			S.verifNilai = '';
-			updateNikCounter();
 		});
 		form.addEventListener('submit', function (e) {
 			e.preventDefault();
 			err.hidden = true;
 			f.input.classList.remove('is-invalid');
 			var val = f.input.value.trim();
-			if (!/^\d{16}$/.test(val)) {
+			var isNipMode = (activeType === 'nip');
+			var targetLen = isNipMode ? 18 : 16;
+			var typeLabel = isNipMode ? 'NIP' : 'NIK';
+			if (val.length !== targetLen || !/^\d+$/.test(val)) {
 				f.input.classList.add('is-invalid');
-				var msgNik = !val ? 'NIK belum diisi.' : 'NIK harus terdiri dari 16 digit angka (saat ini ' + val.length + ' digit).';
+				var msgNik = !val
+					? (typeLabel + ' belum diisi.')
+					: (typeLabel + ' harus terdiri dari ' + targetLen + ' digit angka (saat ini ' + val.length + ' digit).');
 				showErr(err, msgNik);
-				kgtkAlert('NIK Belum Sesuai', msgNik + ' Silakan periksa kembali Nomor Induk Kependudukan pada KTP Anda.', {
+				kgtkAlert(typeLabel + ' Belum Sesuai', msgNik + (isNipMode ? ' Pastikan 18 digit NIP Anda sudah benar, atau pilih tab NIK jika ingin mendaftar dengan NIK.' : ' Silakan periksa kembali Nomor Induk Kependudukan pada KTP Anda.'), {
 					type: 'warning',
-					confirmText: 'Periksa NIK'
+					confirmText: 'Periksa ' + typeLabel
 				}).then(function () {
 					f.input.focus();
 				});
 				return;
 			}
-			S.idType = 'nik';
-			S.nik = val;
-			S.nip = '';
+			S.idType = activeType;
+			if (isNipMode) {
+				S.nip = val;
+				S.nik = '';
+			} else {
+				S.nik = val;
+				S.nip = '';
+			}
 			busy(btn, true);
-			cekNik(val).catch(function (x) {
+			cekNikOrNip(val, activeType).catch(function (x) {
 				busy(btn, false, isAcara ? 'Lanjut Mengisi Absen' : 'Lanjut Pendaftaran');
 				showErr(err, x.message);
 				kgtkAlert('Pemeriksaan Gagal', x.message || 'Terjadi kesalahan saat memeriksa data.', {
@@ -1138,6 +1236,8 @@
 
 	function vNikVerif() {
 		var isAcara = (S.info && S.info.jenis === 'acara');
+		var isNipMode = (S.idType === 'nip');
+		var idLabel = isNipMode ? 'NIP' : 'NIK';
 		var btnBackNik = el('button', { type: 'button', class: 'kgtk-btn-back', text: '← Kembali' });
 		btnBackNik.addEventListener('click', function () {
 			S.verifTipe = '';
@@ -1169,6 +1269,7 @@
 			S.verifTipe = '';
 			S.verifNilai = '';
 			S.form = emptyForm();
+			if (S.nip) { S.form.nip = S.nip; }
 			go('biodata');
 		});
 
@@ -1176,7 +1277,7 @@
 			el('div', { class: 'kgtk-verif-badge-row' }, [
 				el('span', { class: 'kgtk-verif-badge kgtk-verif-badge--found', text: '✓ DATA SUDAH TERDAFTAR' })
 			]),
-			el('div', { class: 'kgtk-verif-title', text: 'NIK Anda Sudah Terdaftar di Sistem!' }),
+			el('div', { class: 'kgtk-verif-title', text: idLabel + ' Anda Sudah Terdaftar di Sistem!' }),
 			el('p', {
 				class: 'kgtk-verif-desc',
 				text: isAcara
@@ -1205,7 +1306,15 @@
 			if (!nilai) { return showErr(err, 'Masukkan No. HP atau Email yang pernah didaftarkan.'); }
 			var tipe = nilai.indexOf('@') > -1 ? 'email' : 'hp';
 			busy(btnVerif, true);
-			api('public/cek-nik', 'POST', { kode: S.kode, nik: S.nik, tipe: tipe, nilai: nilai }).then(function (d) {
+			var verifPayload = {
+				kode: S.kode,
+				id_type: isNipMode ? 'nip' : 'nik',
+				nik: isNipMode ? '' : S.nik,
+				nip: isNipMode ? S.nip : '',
+				tipe: tipe,
+				nilai: nilai
+			};
+			api('public/cek-nik', 'POST', verifPayload).then(function (d) {
 				S.info = d.pelatihan; S.cek = d;
 				if (d.status === 'terdaftar') {
 					S.verifTipe = '';
@@ -1216,18 +1325,26 @@
 				if (d.guru) {
 					S.verifTipe = tipe;
 					S.verifNilai = nilai;
+					if (d.guru.nik && /^\d{16}$/.test(String(d.guru.nik))) {
+						S.nik = String(d.guru.nik);
+					}
+					if (d.guru.nip) {
+						S.nip = String(d.guru.nip);
+					}
 					S.form = Object.assign(emptyForm(), d.guru);
+					if (S.nip && !S.form.nip) { S.form.nip = S.nip; }
 				} else {
 					S.verifTipe = '';
 					S.verifNilai = '';
 					S.form = emptyForm();
+					if (S.nip) { S.form.nip = S.nip; }
 				}
 				go('biodata');
 			}).catch(function (x) {
 				busy(btnVerif, false, btnVerifText);
 				var pesan = x.message || 'Terjadi kesalahan.';
 				if (pesan.indexOf('Data tidak cocok') > -1) {
-					pesan = 'No. HP / Email tidak cocok dengan data yang tersimpan untuk NIK ini. Periksa kembali atau klik tautan isi formulir baru di bawah.';
+					pesan = 'No. HP / Email tidak cocok dengan data yang tersimpan untuk ' + idLabel + ' ini. Periksa kembali atau klik tautan isi formulir baru di bawah.';
 				}
 				showErr(err, pesan);
 			});
@@ -1236,26 +1353,39 @@
 		return el('div', {}, [btnBackNik, form]);
 	}
 
-	/** Cek NIK lalu arahkan ke tampilan yang sesuai. */
+	/** Cek NIK atau NIP lalu arahkan ke tampilan yang sesuai. */
 	function cekNikOrNip(val, idType) {
 		S.verifTipe = '';
 		S.verifNilai = '';
-		idType = 'nik';
-		var payload = { kode: S.kode, id_type: 'nik', nik: val };
+		idType = (idType === 'nip') ? 'nip' : 'nik';
+		var payload = {
+			kode: S.kode,
+			id_type: idType,
+			nik: idType === 'nik' ? val : '',
+			nip: idType === 'nip' ? val : ''
+		};
 		return api('public/cek-nik', 'POST', payload).then(function (d) {
 			S.info = d.pelatihan; S.cek = d;
-			S.idType = 'nik';
-			S.nik = val;
-			S.nip = d.guru && d.guru.nip ? d.guru.nip : '';
+			S.idType = idType;
+			if (idType === 'nip') {
+				S.nip = val;
+				S.nik = (d.guru && d.guru.nik && /^\d{16}$/.test(String(d.guru.nik))) ? String(d.guru.nik) : '';
+			} else {
+				S.nik = val;
+				S.nip = (d.guru && d.guru.nip) ? String(d.guru.nip) : '';
+			}
 			if (d.status === 'terdaftar') { S.hasil = d.hasil; return go('terdaftar'); }
 			if (d.guru) {
 				S.form = Object.assign(emptyForm(), d.guru);
+				if (S.nip && !S.form.nip) { S.form.nip = S.nip; }
 				go('biodata');
 			} else if (d.nik_terdaftar) {
 				S.form = emptyForm();
+				if (S.nip) { S.form.nip = S.nip; }
 				go('nik-verif');
 			} else {
 				S.form = emptyForm();
+				if (S.nip) { S.form.nip = S.nip; }
 				go('biodata');
 			}
 		});
@@ -1276,7 +1406,13 @@
 
 		var baru = !S.cek || !S.cek.guru, F = S.form;
 		var err = errBox();
-		var fn = field('NIK', 'f-nik', { type: 'text', readonly: true }, S.nik);
+		var hasValidNik = /^\d{16}$/.test(String(S.nik || ''));
+		var fn = hasValidNik
+			? field('NIK', 'f-nik', { type: 'text', readonly: true }, S.nik)
+			: field('NIK (16 digit) *', 'f-nik', { type: 'text', inputmode: 'numeric', maxlength: 16, required: true, autocomplete: 'off', placeholder: '16 digit angka NIK sesuai KTP' }, F.nik || '');
+		if (!hasValidNik) {
+			digitsOnly(fn.input, 16);
+		}
 
 		var lblNama = el('span', {}, [
 			el('span', { text: 'Nama *' }),
@@ -1292,7 +1428,7 @@
 			el('span', { text: 'NIP' }),
 			el('small', { style: 'color:#dc2626;font-size:12.5px;font-weight:normal;margin-left:4px;', text: ' *Hanya angka, tanpa spasi atau karakter lain' })
 		]);
-		var fnip = field(lblNip, 'f-nip', { type: 'text', inputmode: 'numeric', maxlength: 18, autocomplete: 'off', placeholder: '199602082025211022' }, F.nip);
+		var fnip = field(lblNip, 'f-nip', { type: 'text', inputmode: 'numeric', maxlength: 18, autocomplete: 'off', placeholder: '199602082025211022' }, F.nip || S.nip || '');
 		digitsOnly(fnip.input, 18);
 
 		var ftempat = field('Tempat Lahir *', 'f-tempat-lahir', { type: 'text', maxlength: 80, required: true }, F.tempat_lahir);
@@ -1310,11 +1446,8 @@
 		var fagama = selectField('Agama *', 'f-agama', agOpts, F.agama);
 		var rowJkAgama = el('div', { class: 'kgtk-row2' }, [fjk.wrap, fagama.wrap]);
 
-		var lblPangkat = el('span', {}, [
-			el('span', { text: 'Pangkat / Golongan *' }),
-			el('small', { style: 'color:#64748b;font-weight:normal;font-size:12px;margin-left:6px;', text: '(beri tanda "-" jika tidak ada / Non ASN)' })
-		]);
-		var fpangkat = field(lblPangkat, 'f-pangkat', { type: 'text', maxlength: 80, required: true, placeholder: 'mis. Penata Muda (III/a) atau -' }, F.pangkat_golongan);
+		var pangkatCfg = resolvePangkatSelect(F.pangkat_golongan);
+		var fpangkat = selectField('Pangkat / Golongan *', 'f-pangkat', pangkatCfg.opts, pangkatCfg.value);
 
 		var falamat = textareaField('Alamat Rumah / Tempat Tinggal *', 'f-alamat', { rows: 2, maxlength: 500, required: true, placeholder: 'Alamat tempat tinggal / domisili' }, F.alamat);
 		var falamatInstansi = textareaField('Alamat Sekolah / Instansi *', 'f-alamat-instansi', { rows: 2, maxlength: 500, required: true, placeholder: 'Alamat lengkap instansi / tempat bertugas' }, F.alamat_instansi);
@@ -1322,7 +1455,7 @@
 		var pendOpts = [{ value: '', text: '-- Pilih Pendidikan Terakhir --' }].concat(
 			PENDIDIKAN.map(function (p) { return { value: p, text: p }; })
 		);
-		var fpendidikan = selectField('Pendidikan Terakhir *', 'f-pendidikan', pendOpts, F.pendidikan);
+		var fpendidikan = selectField('Pendidikan Terakhir *', 'f-pendidikan', pendOpts, F.pendidikan === 'D4 / S1' ? 'S1' : F.pendidikan);
 
 		var fbank = field('Nama Bank *', 'f-bank', { type: 'text', maxlength: 60, placeholder: 'mis. Bank Riau Kepri Syariah / BRI / Mandiri', required: true }, F.bank);
 		var frek = field('Nomor Rekening *', 'f-rekening', { type: 'text', maxlength: 50, inputmode: 'numeric', required: true }, F.rekening);
@@ -1330,7 +1463,7 @@
 		var rowBank = el('div', { class: 'kgtk-row2' }, [fbank.wrap, frek.wrap]);
 
 		var fnpwp = field('NPWP (opsional)', 'f-npwp', { type: 'text', maxlength: 30, autocomplete: 'off' }, F.npwp);
-		var fpengalaman = textareaField('Pengalaman Jabatan *', 'f-pengalaman-jabatan', { rows: 2, maxlength: 255, required: true, placeholder: 'Contoh: Guru Kelas (5 Tahun), Wakasek (2 Tahun)' }, F.pengalaman_jabatan);
+		var fpengalaman = textareaField('Pengalaman Jabatan', 'f-pengalaman-jabatan', { rows: 2, maxlength: 255, required: false, placeholder: 'Contoh: Guru Kelas (5 Tahun), Wakasek (2 Tahun)' }, F.pengalaman_jabatan);
 
 		// Kabupaten/kota lalu sekolah (dari data sekolah yang diimpor admin). Pada Acara: instansi selalu diketik manual.
 		var sek = window.KGTKSekolah.create({ root: API, kabkota: S.info.kabkota || [], manualOnly: isAcara });
@@ -1403,6 +1536,7 @@
 		var fmail = field('Email *', 'f-email', { type: 'email', maxlength: 100, required: true, autocomplete: 'email' }, F.email);
 		var lblBelajar = el('span', {}, [el('span', { text: 'Email belajar.id ' }), el('small', { style: 'color:#64748b;font-weight:normal;', text: '(opsional / tidak wajib)' })]);
 		var fbel = field(lblBelajar, 'f-belajar', { type: 'email', maxlength: 100, required: false, placeholder: 'nama@belajar.id (kosongkan bila tidak ada)', autocomplete: 'off' }, F.email_belajar);
+		var secKeuangan = el('div', { class: 'kgtk-form-section-title', text: 'Keuangan & Data Pelengkap' });
 
 		function updatePeranVisibility() {
 			if (isAcara) {
@@ -1432,6 +1566,7 @@
 				}
 			}
 			// Khusus Panitia: sembunyikan nama bank, nomor bank, email belajar.id, nuptk, simpkb, pengalaman jabatan, npwp
+			if (secKeuangan) { secKeuangan.style.display = isPanitia ? 'none' : ''; }
 			if (rowBank) { rowBank.style.display = isPanitia ? 'none' : ''; }
 			if (fnpwp && fnpwp.wrap) { fnpwp.wrap.style.display = isPanitia ? 'none' : ''; }
 			if (fpengalaman && fpengalaman.wrap) { fpengalaman.wrap.style.display = isPanitia ? 'none' : ''; }
@@ -1441,9 +1576,9 @@
 			if (fbank && fbank.input) { fbank.input.required = !isPanitia; }
 			if (frek && frek.input) { frek.input.required = !isPanitia; }
 			if (fpengalaman && fpengalaman.input) {
-				fpengalaman.input.required = !isPanitia;
+				fpengalaman.input.required = false;
 				if (fpengalaman.wrap && fpengalaman.wrap.querySelector('span')) {
-					fpengalaman.wrap.querySelector('span').innerHTML = isPeserta ? 'Pengalaman Jabatan *' : 'Pengalaman / Profesi *';
+					fpengalaman.wrap.querySelector('span').innerHTML = isPeserta ? 'Pengalaman Jabatan' : 'Pengalaman / Profesi';
 				}
 				fpengalaman.input.placeholder = isPeserta
 					? 'Contoh: Guru Kelas (5 Tahun), Wakasek (2 Tahun)'
@@ -1494,6 +1629,7 @@
 
 		var newBannerBio = null;
 		if (baru && S.cek && S.cek.nik_terdaftar === false) {
+			var idBioLabel = (S.idType === 'nip') ? 'NIP' : 'NIK';
 			newBannerBio = el('div', { class: 'kgtk-biodata-new-banner' }, [
 				el('div', { class: 'kgtk-verif-badge-row' }, [
 					el('span', { class: 'kgtk-verif-badge kgtk-verif-badge--belum', text: 'PENDAFTAR BARU' }),
@@ -1502,8 +1638,8 @@
 				el('p', {
 					class: 'kgtk-biodata-new-banner-text',
 					text: isAcara
-						? 'NIK Anda belum terdaftar di sistem. Silakan lengkapi formulir presensi baru di bawah ini.'
-						: 'NIK Anda belum terdaftar di sistem. Silakan lengkapi formulir pendaftaran baru di bawah ini.'
+						? (idBioLabel + ' Anda belum terdaftar di sistem. Silakan lengkapi formulir presensi baru di bawah ini.')
+						: (idBioLabel + ' Anda belum terdaftar di sistem. Silakan lengkapi formulir pendaftaran baru di bawah ini.')
 				})
 			]);
 		}
@@ -1514,25 +1650,29 @@
 			el('p', { class: 'kgtk-muted', text: isAcara ? (baru ? 'Isi data diri Anda untuk mengisi absen kehadiran. Tanda * wajib diisi.' : 'Data Anda tersimpan dari kegiatan sebelumnya. Perbarui bila ada yang berubah. Tanda * wajib diisi.') : (baru ? 'Isi data diri Anda untuk mendaftar. Tanda * wajib diisi.' : 'Data tersimpan dari pendaftaran sebelumnya. Perbarui bila ada yang berubah. Tanda * wajib diisi.') }),
 			noticeBoxBio,
 			err,
-			fn.wrap,
-			isAcara ? null : peran,
-			isAcara ? null : wrapGtk,
 			fnama.wrap,
+			fn.wrap,
 			rowGelar,
 			fnip.wrap,
-			isAcara ? fjabatanAcara.wrap : null,
-			rowTtl,
-			rowJkAgama,
-			fpangkat.wrap,
-			falamat.wrap,
-			fpendidikan.wrap,
+			fhp.wrap,
+			el('div', { class: 'kgtk-form-section-title', text: isAcara ? 'Jabatan & Instansi' : 'Peran & Instansi' }),
+			isAcara ? null : peran,
+			isAcara ? fjabatanAcara.wrap : wrapGtk,
 			sek.node,
 			falamatInstansi.wrap,
+			el('div', { class: 'kgtk-form-section-title', text: 'Kepegawaian & Pendidikan' }),
+			fpangkat.wrap,
+			fpendidikan.wrap,
+			fpengalaman.wrap,
+			el('div', { class: 'kgtk-form-section-title', text: 'Data Pribadi' }),
+			rowTtl,
+			rowJkAgama,
+			falamat.wrap,
+			secKeuangan,
 			rowBank,
 			fnpwp.wrap,
-			fpengalaman.wrap,
 			rowNupSimp,
-			fhp.wrap,
+			el('div', { class: 'kgtk-form-section-title', text: 'Email' }),
 			fmail.wrap,
 			fbel.wrap,
 			labelSetuju,
@@ -1601,7 +1741,7 @@
 			S.form = v;
 
 			// Reset tanda invalid sebelumnya
-			[fnama.input, fgelarDepan.input, fgelarBelakang.input, fjabatanAcara.input, ftempat.input, ftgl.input, fjk.input, fagama.input, fpangkat.input, falamat.input, falamatInstansi.input, fpendidikan.input, fbank.input, frek.input, fpengalaman.input, sel, selGtk, inpGtkManual, fhp.input, fmail.input, fbel.input, fnuptk.input, fnip.input, fsimpkb.input].forEach(function (inp) {
+			[fn.input, fnama.input, fgelarDepan.input, fgelarBelakang.input, fjabatanAcara.input, ftempat.input, ftgl.input, fjk.input, fagama.input, fpangkat.input, falamat.input, falamatInstansi.input, fpendidikan.input, fbank.input, frek.input, fpengalaman.input, sel, selGtk, inpGtkManual, fhp.input, fmail.input, fbel.input, fnuptk.input, fnip.input, fsimpkb.input].forEach(function (inp) {
 				if (inp) { inp.classList.remove('is-invalid'); }
 			});
 			if (sek.node) {
@@ -1611,10 +1751,16 @@
 			}
 
 			var errors = [];
+			var nikVal = fn.input.value.trim();
 
 			// 1. Nama lengkap
 			if (!v.nama) {
 				errors.push({ label: 'Nama Lengkap', msg: 'Nama lengkap belum diisi.', el: fnama.input });
+			}
+
+			// 2. NIK (wajib 16 digit)
+			if (!/^\d{16}$/.test(nikVal)) {
+				errors.push({ label: 'NIK', msg: !nikVal ? 'NIK belum diisi.' : 'NIK harus terdiri dari 16 digit angka.', el: fn.input });
 			}
 
 			// Jabatan (khusus Acara, letaknya di bawah NIP)
@@ -1650,7 +1796,7 @@
 
 			// Pangkat / Golongan
 			if (!v.pangkat_golongan) {
-				errors.push({ label: 'Pangkat / Golongan', msg: 'Pangkat / Golongan wajib diisi (beri tanda strip - jika tidak ada / Non ASN).', el: fpangkat.input });
+				errors.push({ label: 'Pangkat / Golongan', msg: 'Pilih Pangkat / Golongan Anda (pilih Non-ASN jika bukan PNS).', el: fpangkat.input });
 			}
 
 			// 6. Asal Sekolah/Instansi & Kabupaten/Kota
@@ -1703,12 +1849,12 @@
 				if (!v.rekening) {
 					errors.push({ label: 'Nomor Rekening', msg: 'Nomor rekening belum diisi.', el: frek.input });
 				} else if (!/^[0-9\- ]{5,30}$/.test(v.rekening)) {
-					errors.push({ label: 'Nomor Rekening', msg: 'Nomor rekening tidak valid (hanya angka/tanda hubung, min 5 digit).', el: frek.input });
+					errors.push({ label: 'Nomor Rekening', msg: 'Nomor rekening tidak valid', el: frek.input });
 				}
 
-				// 9. Pengalaman Jabatan
-				if (!v.pengalaman_jabatan) {
-					errors.push({ label: 'Pengalaman Jabatan', msg: 'Pengalaman jabatan belum diisi.', el: fpengalaman.input });
+				// 9. Pengalaman Jabatan (opsional, maks 255 karakter)
+				if (v.pengalaman_jabatan && v.pengalaman_jabatan.length > 255) {
+					errors.push({ label: 'Pengalaman Jabatan', msg: 'Pengalaman jabatan maksimal 255 karakter.', el: fpengalaman.input });
 				}
 
 				// 11. Jabatan (khusus peran Peserta)
@@ -1778,12 +1924,13 @@
 				return;
 			}
 
+			S.nik = nikVal;
 			busy(btn, true);
 			var postData = Object.assign({
 				kode: S.kode,
-				nik: S.nik,
+				nik: nikVal,
 				nip: v.nip,
-				id_type: 'nik'
+				id_type: S.idType || 'nik'
 			}, v);
 			if (S.verifTipe && S.verifNilai) {
 				postData.tipe = S.verifTipe;
@@ -1967,11 +2114,8 @@
 			var rowJkAgama = el('div', { class: 'kgtk-row2' }, [fjk.wrap, fagama.wrap]);
 
 			// 7. Pangkat / Golongan
-			var lblEditPangkat = el('span', {}, [
-				el('span', { text: 'Pangkat / Golongan *' }),
-				el('small', { style: 'color:#64748b;font-weight:normal;font-size:12px;margin-left:6px;', text: '(beri tanda "-" jika tidak ada / Non ASN)' })
-			]);
-			var fpangkat = field(lblEditPangkat, 'f-edit-pangkat', { type: 'text', maxlength: 80, required: true, placeholder: 'mis. Penata Muda (III/a) atau -' }, b.pangkat_golongan);
+			var editPangkatCfg = resolvePangkatSelect(b.pangkat_golongan);
+			var fpangkat = selectField('Pangkat / Golongan *', 'f-edit-pangkat', editPangkatCfg.opts, editPangkatCfg.value);
 
 			// 8. Alamat Rumah & Alamat Sekolah
 			var falamat = textareaField('Alamat Rumah / Tempat Tinggal *', 'f-edit-alamat', { rows: 2, maxlength: 500, required: true, placeholder: 'Alamat tempat tinggal / domisili' }, b.alamat);
@@ -1981,7 +2125,7 @@
 			var pendOpts = [{ value: '', text: '-- Pilih Pendidikan Terakhir --' }].concat(
 				PENDIDIKAN.map(function (p) { return { value: p, text: p }; })
 			);
-			var fpendidikan = selectField('Pendidikan Terakhir *', 'f-edit-pendidikan', pendOpts, b.pendidikan);
+			var fpendidikan = selectField('Pendidikan Terakhir *', 'f-edit-pendidikan', pendOpts, b.pendidikan === 'D4 / S1' ? 'S1' : b.pendidikan);
 
 			// 10. Sekolah & Kabkota
 			var kabKotaList = (S.info && S.info.kabkota && S.info.kabkota.length) ? S.info.kabkota : (C.kabkota || []);
@@ -2035,7 +2179,7 @@
 
 			// 13. NPWP & Pengalaman Jabatan
 			var fnpwp = field('NPWP (opsional)', 'f-edit-npwp', { type: 'text', maxlength: 30, autocomplete: 'off' }, b.npwp);
-			var fpengalaman = textareaField('Pengalaman Jabatan *', 'f-edit-pengalaman-jabatan', { rows: 2, maxlength: 255, required: true, placeholder: 'Contoh: Guru Kelas (5 Tahun), Wakasek (2 Tahun)' }, b.pengalaman_jabatan);
+			var fpengalaman = textareaField('Pengalaman Jabatan', 'f-edit-pengalaman-jabatan', { rows: 2, maxlength: 255, required: false, placeholder: 'Contoh: Guru Kelas (5 Tahun), Wakasek (2 Tahun)' }, b.pengalaman_jabatan);
 
 			// 14. NUPTK & SIMPKB
 			var fnuptk = field('NUPTK (isi jika ada)', 'f-edit-nuptk', { type: 'text', inputmode: 'numeric', maxlength: 16, autocomplete: 'off' }, b.nuptk || b.nisn);
@@ -2069,23 +2213,28 @@
 					])
 				]),
 				err,
-				fn.wrap,
 				fnama.wrap,
+				fn.wrap,
 				rowGelar,
 				fnip.wrap,
-				rowTtl,
-				rowJkAgama,
-				fpangkat.wrap,
-				falamat.wrap,
-				fpendidikan.wrap,
+				fhp.wrap,
+				el('div', { class: 'kgtk-form-section-title', text: 'Jabatan & Instansi' }),
+				wrapGtk,
 				sek.node,
 				falamatInstansi.wrap,
-				wrapGtk,
+				el('div', { class: 'kgtk-form-section-title', text: 'Kepegawaian & Pendidikan' }),
+				fpangkat.wrap,
+				fpendidikan.wrap,
+				fpengalaman.wrap,
+				el('div', { class: 'kgtk-form-section-title', text: 'Data Pribadi' }),
+				rowTtl,
+				rowJkAgama,
+				falamat.wrap,
+				el('div', { class: 'kgtk-form-section-title', text: 'Keuangan & Data Pelengkap' }),
 				rowBank,
 				fnpwp.wrap,
-				fpengalaman.wrap,
 				rowNupSimp,
-				fhp.wrap,
+				el('div', { class: 'kgtk-form-section-title', text: 'Email' }),
 				fmail.wrap,
 				fbel.wrap,
 				btnSave,
@@ -2134,7 +2283,7 @@
 				if (!postPayload.tempat_lahir) { return showErr(err, 'Tempat lahir belum diisi.'); }
 				if (!postPayload.tanggal_lahir) { return showErr(err, 'Tanggal lahir belum diisi.'); }
 				if (!postPayload.jenis_kelamin) { return showErr(err, 'Pilih jenis kelamin.'); }
-				if (!postPayload.pangkat_golongan) { return showErr(err, 'Pangkat / Golongan wajib diisi (beri tanda strip - jika tidak ada / Non ASN).'); }
+				if (!postPayload.pangkat_golongan) { return showErr(err, 'Pilih Pangkat / Golongan Anda (pilih Non-ASN jika bukan PNS).'); }
 				if (!postPayload.alamat) { return showErr(err, 'Alamat rumah belum diisi.'); }
 				if (!postPayload.pendidikan) { return showErr(err, 'Pilih pendidikan terakhir.'); }
 				if (!postPayload.sekolah) { return showErr(err, 'Sekolah / Instansi belum diisi.'); }
@@ -2143,7 +2292,6 @@
 				if (selGtk.value === 'Lainnya' && !inpEditGtkManual.value.trim()) { return showErr(err, 'Silakan tulis nama jabatan Anda.'); }
 				if (!postPayload.bank) { return showErr(err, 'Nama bank belum diisi.'); }
 				if (!postPayload.rekening) { return showErr(err, 'Nomor rekening belum diisi.'); }
-				if (!postPayload.pengalaman_jabatan) { return showErr(err, 'Pengalaman jabatan belum diisi.'); }
 				if (!postPayload.hp) { return showErr(err, 'Nomor HP/WhatsApp belum diisi.'); }
 				if (!postPayload.email || !EMAIL_REGEX.test(postPayload.email)) { return showErr(err, 'Email wajib diisi dengan format yang benar.'); }
 				if (postPayload.email_belajar && (!EMAIL_REGEX.test(postPayload.email_belajar) || !/@([a-z0-9-]+\.)*belajar\.id$/.test(postPayload.email_belajar))) {

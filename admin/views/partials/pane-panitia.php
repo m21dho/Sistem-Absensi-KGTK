@@ -44,7 +44,7 @@ $dummy_k = (object) array(
 			<div class="kgtk-kelola-head">
 				<div>
 					<h2 class="kgtk-h2">Panitia</h2>
-					<p class="kgtk-muted">Daftar panitia pelaksana kegiatan.</p>
+					<p class="kgtk-muted">Daftar panitia pelaksana tingkat kegiatan (tidak terikat kelas).</p>
 				</div>
 				<div class="kgtk-head-actions">
 					<button type="button" class="kgtk-btn kgtk-btn--navy" id="kgtk-btn-quick-print-panitia" data-cetak="panitia-lembar-absen" title="Cetak lembar presensi resmi panitia (A4)">&#128424;&#65039; Cetak Presensi Panitia</button>
@@ -64,44 +64,12 @@ $dummy_k = (object) array(
 				</div>
 			<?php else : ?>
 				<div class="kgtk-kelola-tools" style="margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
-					<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:1 1 400px;">
-						<div class="kgtk-search-wrap" style="max-width:320px;flex:1 1 200px;">
-							<span class="kgtk-search-icon">&#128269;</span>
-							<input type="search" id="kgtk-panitia-pel-search" class="kgtk-input" placeholder="Cari nama panitia, NIK, jabatan, atau instansi...">
-						</div>
-						<select id="kgtk-panitia-pel-filter-kelas" class="kgtk-input" style="max-width:240px;height:36px;font-size:12.5px;font-weight:600;background:#fff;">
-							<option value="all">Semua Panitia (Semua Kelas)</option>
-							<option value="0">&#9888;&#65039; Belum Ada Kelas / Umum</option>
-							<?php if ( ! empty( $kelas ) ) : ?>
-								<?php foreach ( $kelas as $k_fil ) : ?>
-									<option value="<?php echo (int) $k_fil->id; ?>">&#127979; <?php echo esc_html( $k_fil->label ); ?></option>
-								<?php endforeach; ?>
-							<?php endif; ?>
-						</select>
+					<div class="kgtk-search-wrap" style="max-width:340px;flex:1 1 240px;">
+						<span class="kgtk-search-icon">&#128269;</span>
+						<input type="search" id="kgtk-panitia-pel-search" class="kgtk-input" placeholder="Cari nama panitia, NIK, jabatan, atau instansi...">
 					</div>
 					<div class="kgtk-muted" style="font-size:13px;">
 						Total: <strong><?php echo (int) $panitia_count; ?> panitia</strong> terdaftar pada kegiatan ini.
-					</div>
-				</div>
-
-				<!-- Toolbar Aksi Masal Penempatan Kelas Panitia -->
-				<div class="kgtk-bulk-toolbar" id="kgtk-pan-bulk-toolbar">
-					<div class="kgtk-bulk-left">
-						<label class="kgtk-bulk-checkall"><input type="checkbox" id="kgtk-pan-check-all"> <span>Pilih Semua</span></label>
-						<span id="kgtk-pan-selected-badge" class="kgtk-selected-badge" style="display:none;">0 dipilih</span>
-					</div>
-					<div class="kgtk-bulk-actions">
-						<span class="kgtk-bulk-label">Tempatkan panitia terpilih ke:</span>
-						<select id="kgtk-pan-bulk-target" class="kgtk-input kgtk-bulk-select">
-							<option value="">-- Pilih Kelas yang Diurus --</option>
-							<option value="0">&#9888;&#65039; Umum / Belum Ada Kelas (Reset)</option>
-							<?php if ( ! empty( $kelas ) ) : ?>
-								<?php foreach ( $kelas as $k ) : ?>
-									<option value="<?php echo (int) $k->id; ?>"><?php echo esc_html( $k->label ); ?></option>
-								<?php endforeach; ?>
-							<?php endif; ?>
-						</select>
-						<button type="button" class="kgtk-btn kgtk-btn--navy" id="kgtk-pan-bulk-apply" disabled>Terapkan</button>
 					</div>
 				</div>
 
@@ -109,60 +77,74 @@ $dummy_k = (object) array(
 					<table class="kgtk-table kgtk-table--kelola" id="kgtk-tbl-panitia-pelatihan">
 						<thead>
 							<tr>
-								<th style="width:38px;text-align:center;"><input type="checkbox" id="kgtk-pan-th-check-all" title="Pilih Semua Panitia"></th>
 								<th style="width:46px;text-align:center;">No</th>
 								<th style="min-width:200px;">Nama Panitia</th>
 								<th style="min-width:150px;">Tugas / Jabatan</th>
 								<th style="min-width:170px;">Asal Instansi</th>
 								<th style="width:150px;">NIK / NIP</th>
-								<th style="min-width:175px;">Kelas yang Diurus</th>
-								<th style="width:140px;text-align:center;">Aksi</th>
+								<th style="width:165px;text-align:center;">Aksi</th>
 							</tr>
 						</thead>
 						<tbody>
 							<?php
-							$no = 1;
+							$no          = 1;
+							$tgl_pan_bio = isset( $tgl ) ? $tgl : KGTK_Helpers::rentang_tanggal( $p->tanggal_mulai, $p->tanggal_selesai );
+							$lok_pan_bio = isset( $lok ) ? $lok : ( ! empty( $p->lokasi ) ? $p->lokasi : '-' );
 							foreach ( $panitia as $pan ) :
-								$pan_kelas_id = isset( $pan->kelas_id ) ? (int) $pan->kelas_id : 0;
-								if ( $pan_kelas_id > 0 && ! isset( $kelas_map[ $pan_kelas_id ] ) ) {
-									$pan_kelas_id = 0;
-								}
-								$search_text = strtolower( $pan->nama . ' ' . $pan->nik . ' ' . ( $pan->nip ?? '' ) . ' ' . ( $pan->jabatan ?? '' ) . ' ' . $pan->sekolah . ' ' . ( $pan->hp ?? '' ) );
-								$wa_num      = preg_replace( '/^0/', '62', preg_replace( '/\D/', '', (string) ( $pan->hp ?? '' ) ) );
-								$pan_json    = wp_json_encode( array(
-									'id'               => (int) $pan->id,
-									'kelas_id'         => $pan_kelas_id,
-									'nama'             => $pan->nama,
-									'gelar_depan'      => $pan->gelar_depan ?? '',
-									'gelar_belakang'   => $pan->gelar_belakang ?? '',
-									'jabatan'          => $pan->jabatan ?: ( ! empty( $pan->jenis_gtk ) ? $pan->jenis_gtk : 'Panitia Pelaksana' ),
-									'nik'              => $pan->nik,
-									'nip'              => $pan->nip ?? '',
-									'nuptk'            => $pan->nuptk ?? '',
-									'instansi'         => $pan->sekolah ?? '',
-									'sekolah'          => $pan->sekolah ?? '',
-									'alamat_instansi'  => $pan->alamat_instansi ?? '',
-									'kabkota'          => $pan->kabkota ?? '',
-									'pangkat_golongan' => $pan->pangkat_golongan ?? '',
-									'tempat_lahir'     => $pan->tempat_lahir ?? '',
-									'tanggal_lahir'    => $pan->tanggal_lahir ?? '',
-									'jenis_kelamin'    => $pan->jenis_kelamin ?? '',
-									'agama'            => $pan->agama ?? '',
-									'pendidikan'       => $pan->pendidikan ?? '',
-									'alamat'           => $pan->alamat ?? '',
-									'hp'               => $pan->hp ?? '',
-									'email'            => $pan->email ?? '',
-									'bank'             => $pan->bank ?? '',
-									'rekening'         => $pan->rekening ?? '',
-									'npwp'             => $pan->npwp ?? '',
-								) );
+								$search_text         = strtolower( $pan->nama . ' ' . $pan->nik . ' ' . ( $pan->nip ?? '' ) . ' ' . ( $pan->jabatan ?? '' ) . ' ' . $pan->sekolah . ' ' . ( $pan->hp ?? '' ) );
+								$wa_num              = preg_replace( '/^0/', '62', preg_replace( '/\D/', '', (string) ( $pan->hp ?? '' ) ) );
+								$nama_lengkap_tampil = KGTK_Helpers::format_nama_gelar( $pan );
+								$jab_tampil          = $pan->jabatan ?: ( ! empty( $pan->jenis_gtk ) ? $pan->jenis_gtk : 'Panitia Pelaksana' );
+								$pan_data            = array(
+									'id'                 => (int) $pan->id,
+									'kelas_id'           => 0,
+									'kelas_label'        => '-',
+									'nama'               => $pan->nama,
+									'nama_lengkap'       => $nama_lengkap_tampil,
+									'gelar_depan'        => ! empty( $pan->gelar_depan ) ? $pan->gelar_depan : '',
+									'gelar_belakang'     => ! empty( $pan->gelar_belakang ) ? $pan->gelar_belakang : '',
+									'peran'              => 'Panitia',
+									'jabatan'            => $jab_tampil,
+									'jenis_gtk'          => $jab_tampil,
+									'nik'                => $pan->nik,
+									'nip'                => $pan->nip ?? '',
+									'nuptk'              => $pan->nuptk ?? '',
+									'instansi'           => $pan->sekolah ?? '',
+									'sekolah'            => $pan->sekolah ?? '',
+									'alamat_instansi'    => $pan->alamat_instansi ?? '',
+									'kabkota'            => $pan->kabkota ?? '',
+									'pangkat_golongan'   => $pan->pangkat_golongan ?? '',
+									'tempat_lahir'       => $pan->tempat_lahir ?? '',
+									'tanggal_lahir'      => $pan->tanggal_lahir ?? '',
+									'jenis_kelamin'      => $pan->jenis_kelamin ?? '',
+									'agama'              => $pan->agama ?? '',
+									'pendidikan'         => $pan->pendidikan ?? '',
+									'alamat'             => $pan->alamat ?? '',
+									'pengalaman_jabatan' => ! empty( $pan->pengalaman_jabatan ) ? $pan->pengalaman_jabatan : '-',
+									'simpkb'             => ! empty( $pan->simpkb ) ? $pan->simpkb : '',
+									'hp'                 => $pan->hp ?? '',
+									'email'              => $pan->email ?? '',
+									'email_belajar'      => '',
+									'bank'               => $pan->bank ?? '',
+									'rekening'           => $pan->rekening ?? '',
+									'npwp'               => $pan->npwp ?? '',
+									'created_at'         => ! empty( $pan->created_at ) ? $pan->created_at : '-',
+									'pelatihan'          => $p->nama,
+									'pelatihan_kode'     => $p->kode,
+									'pelatihan_tgl'      => $tgl_pan_bio,
+									'pelatihan_lok'      => $lok_pan_bio,
+									'pelatihan_kabkota'  => isset( $p->kabkota ) ? $p->kabkota : '',
+									'pdf_url'            => KGTK_Export::biodata_pdf_url( $pan->id ),
+								);
+								$pan_json = wp_json_encode( $pan_data );
 							?>
-								<tr data-id="<?php echo (int) $pan->id; ?>" data-kelas="<?php echo (int) $pan_kelas_id; ?>" data-search="<?php echo esc_attr( $search_text ); ?>" data-json="<?php echo esc_attr( $pan_json ); ?>">
-									<td class="c-no"><input type="checkbox" class="kgtk-pan-check" value="<?php echo (int) $pan->id; ?>" aria-label="Pilih <?php echo esc_attr( $pan->nama ); ?>"></td>
+								<tr data-id="<?php echo (int) $pan->id; ?>" data-search="<?php echo esc_attr( $search_text ); ?>" data-json="<?php echo esc_attr( $pan_json ); ?>" data-biodata="<?php echo esc_attr( $pan_json ); ?>">
 									<td class="c-no"><span class="kgtk-row-num"><?php echo (int) $no++; ?>.</span></td>
 									<td>
 										<div class="kgtk-guru-cell">
-											<strong class="kgtk-guru-nama" style="font-size:13.5px;color:#0b2d56;"><?php echo esc_html( KGTK_Helpers::format_nama_gelar( $pan ) ); ?></strong>
+											<strong class="kgtk-guru-nama" style="font-size:13.5px;color:#0b2d56;">
+												<a href="#" class="kgtk-link-biodata" data-view-bio title="Klik untuk lihat biodata panitia"><?php echo esc_html( $nama_lengkap_tampil ); ?></a>
+											</strong>
 											<?php if ( ! empty( $pan->hp ) && '-' !== $pan->hp ) : ?>
 												<div class="kgtk-guru-kontak">
 													<a href="https://wa.me/<?php echo esc_attr( $wa_num ); ?>" target="_blank" rel="noopener noreferrer" class="kgtk-wa-link" title="Kirim pesan WhatsApp">
@@ -179,7 +161,7 @@ $dummy_k = (object) array(
 									</td>
 									<td>
 										<span class="kgtk-badge" style="background:#eff6ff;color:#1e40af;font-size:12px;font-weight:600;padding:3px 8px;border-radius:4px;border:1px solid #bfdbfe;">
-											&#128188; <?php echo esc_html( $pan->jabatan ?: 'Panitia Pelaksana' ); ?>
+											&#128188; <?php echo esc_html( $jab_tampil ); ?>
 										</span>
 									</td>
 									<td>
@@ -202,16 +184,6 @@ $dummy_k = (object) array(
 											<div class="kgtk-muted" style="font-size:11px;margin-top:2px;">NIP: <?php echo esc_html( $pan->nip ); ?></div>
 										<?php endif; ?>
 									</td>
-									<td>
-										<select class="kgtk-input kgtk-pan-kelas-select" data-pan-id="<?php echo (int) $pan->id; ?>" style="min-width:155px;height:34px;padding:4px 8px;font-size:12.5px;font-weight:600;color:<?php echo $pan_kelas_id > 0 ? '#1e40af' : '#92400e'; ?>;background:<?php echo $pan_kelas_id > 0 ? '#eff6ff' : '#fffbeb'; ?>;border-color:<?php echo $pan_kelas_id > 0 ? '#bfdbfe' : '#fde68a'; ?>;">
-											<option value="0" <?php selected( 0, $pan_kelas_id ); ?>>&#9888;&#65039; Umum / Belum Ada Kelas</option>
-											<?php if ( ! empty( $kelas ) ) : ?>
-												<?php foreach ( $kelas as $k ) : ?>
-													<option value="<?php echo (int) $k->id; ?>" <?php selected( (int) $k->id, $pan_kelas_id ); ?>>&#127979; <?php echo esc_html( $k->label ); ?></option>
-												<?php endforeach; ?>
-											<?php endif; ?>
-										</select>
-									</td>
 									<td style="text-align:center;">
 										<?php
 										$m_id = 0;
@@ -222,7 +194,8 @@ $dummy_k = (object) array(
 										}
 										?>
 										<div style="display:inline-flex;align-items:center;gap:5px;justify-content:center;">
-											<button type="button" class="kgtk-iconbtn kgtk-iconbtn--view" data-edit-panitia-pelatihan="<?php echo (int) $pan->id; ?>" title="Edit Biodata Panitia">&#9998;&#65039;</button>
+											<button type="button" class="kgtk-iconbtn kgtk-iconbtn--view" data-view-bio title="Lihat Biodata Panitia">&#128065;</button>
+											<button type="button" class="kgtk-iconbtn kgtk-iconbtn--edit" data-edit-panitia-pelatihan="<?php echo (int) $pan->id; ?>" title="Edit Biodata Panitia">&#9998;&#65039;</button>
 											<button type="button" class="kgtk-iconbtn kgtk-iconbtn--del" data-del-panitia-pelatihan="<?php echo (int) $pan->id; ?>" data-master-id="<?php echo (int) $m_id; ?>" data-nama="<?php echo esc_attr( $pan->nama ); ?>" title="Hapus panitia dari pelatihan ini">&#128465;&#65039;</button>
 											<?php if ( $m_id > 0 ) : ?>
 												<button type="button" class="kgtk-btn kgtk-btn--ghost" data-del-master-panitia="<?php echo (int) $m_id; ?>" data-nama="<?php echo esc_attr( $pan->nama ); ?>" title="Hapus panitia ini dari Master Data" style="color:#b91c1c;background:#fef2f2;border:1px solid #fecaca;padding:3px 7px;font-size:11px;font-weight:600;border-radius:4px;cursor:pointer;white-space:nowrap;line-height:1.4;">
@@ -465,29 +438,16 @@ $dummy_k = (object) array(
 							</label>
 						</div>
 
-						<!-- Tugas / Jabatan & Penugasan Kelas -->
-						<div class="kgtk-row2">
-							<label class="kgtk-field">
-								<span>Tugas / Jabatan Panitia *</span>
-								<select class="kgtk-input" id="kgtk-edit-pan-jabatan" name="jabatan" required>
-									<option value="">-- Pilih Tugas / Jabatan Panitia --</option>
-									<?php foreach ( KGTK_Helpers::JABATAN_PANITIA as $jp ) : ?>
-										<option value="<?php echo esc_attr( $jp ); ?>"><?php echo esc_html( $jp ); ?></option>
-									<?php endforeach; ?>
-								</select>
-							</label>
-							<label class="kgtk-field">
-								<span>Penugasan Kelas yang Diurus</span>
-								<select class="kgtk-input" id="kgtk-edit-pan-kelas-id" name="kelas_id">
-									<option value="0">&#9888;&#65039; Umum / Belum Ada Kelas</option>
-									<?php if ( ! empty( $kelas ) ) : ?>
-										<?php foreach ( $kelas as $k_sel ) : ?>
-											<option value="<?php echo (int) $k_sel->id; ?>">&#127979; <?php echo esc_html( $k_sel->label ); ?></option>
-										<?php endforeach; ?>
-									<?php endif; ?>
-								</select>
-							</label>
-						</div>
+						<!-- Tugas / Jabatan Panitia -->
+						<label class="kgtk-field">
+							<span>Tugas / Jabatan Panitia *</span>
+							<select class="kgtk-input" id="kgtk-edit-pan-jabatan" name="jabatan" required>
+								<option value="">-- Pilih Tugas / Jabatan Panitia --</option>
+								<?php foreach ( KGTK_Helpers::JABATAN_PANITIA as $jp ) : ?>
+									<option value="<?php echo esc_attr( $jp ); ?>"><?php echo esc_html( $jp ); ?></option>
+								<?php endforeach; ?>
+							</select>
+						</label>
 
 						<!-- Pangkat / Golongan & Pendidikan Terakhir -->
 						<div class="kgtk-row2">

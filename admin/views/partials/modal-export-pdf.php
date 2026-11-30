@@ -91,6 +91,13 @@ if ( $total_semua_peran < (int) $total_pendaftar ) {
 				</label>
 				<input type="text" class="kgtk-input kgtk-export-opt-input" id="kgtk-export-pdf-kegiatan" placeholder="Opsional: nama kegiatan/sesi (mis. Makan Siang)..." maxlength="150">
 			</div>
+
+			<div class="kgtk-export-opt-row">
+				<label for="kgtk-export-pdf-tgl-ttd" class="kgtk-export-opt-label">
+					&#9997;&#65039; Tgl TTD Biodata
+				</label>
+				<input type="date" class="kgtk-input kgtk-export-opt-input" id="kgtk-export-pdf-tgl-ttd" value="<?php echo esc_attr( ! empty( $p->tanggal_mulai ) && '0000-00-00' !== $p->tanggal_mulai ? $p->tanggal_mulai : '' ); ?>" title="Tetapkan tanggal pada bagian penandatangan saat mengunduh biodata PDF">
+			</div>
 		</div>
 
 		<div class="kgtk-modal-body-scroll">

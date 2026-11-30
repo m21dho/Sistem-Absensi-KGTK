@@ -128,7 +128,7 @@
 		var pubroot = cfg.pubroot || (typeof C !== 'undefined' && C.pubroot) || (typeof C !== 'undefined' && C.root) || '';
 
 		if (!kabEl || !inputEl || !hiddenInput) {
-			return { setVal: function () {}, reset: function () {} };
+			return { setVal: function () { }, reset: function () { } };
 		}
 
 		var currentList = [];
@@ -388,23 +388,23 @@
 					listHtml += '<li class="kgtk-modal-err-item">' +
 						'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>' +
 						'<div><strong>' + esc(errItem.label) + ':</strong> ' + esc(errItem.msg) + '</div>' +
-					'</li>';
+						'</li>';
 				});
 				listHtml += '</ul>';
 			}
 
 			dialog.innerHTML =
 				'<div class="kgtk-modal-top">' +
-					'<div class="kgtk-modal-icon is-' + type + '">' + iconSvg + '</div>' +
-					'<div class="kgtk-modal-content">' +
-						'<h3 class="kgtk-modal-title">' + esc(title) + '</h3>' +
-						(message ? '<div class="kgtk-modal-desc">' + msgHtml + '</div>' : '') +
-						listHtml +
-					'</div>' +
+				'<div class="kgtk-modal-icon is-' + type + '">' + iconSvg + '</div>' +
+				'<div class="kgtk-modal-content">' +
+				'<h3 class="kgtk-modal-title">' + esc(title) + '</h3>' +
+				(message ? '<div class="kgtk-modal-desc">' + msgHtml + '</div>' : '') +
+				listHtml +
+				'</div>' +
 				'</div>' +
 				'<div class="kgtk-modal-actions">' +
-					(!isAlert ? '<button type="button" class="kgtk-btn kgtk-btn--ghost kgtk-modal-cancel">' + esc(cancelText) + '</button>' : '') +
-					'<button type="button" class="' + confirmBtnClass + ' kgtk-modal-confirm">' + esc(confirmText) + '</button>' +
+				(!isAlert ? '<button type="button" class="kgtk-btn kgtk-btn--ghost kgtk-modal-cancel">' + esc(cancelText) + '</button>' : '') +
+				'<button type="button" class="' + confirmBtnClass + ' kgtk-modal-confirm">' + esc(confirmText) + '</button>' +
 				'</div>';
 
 			overlay.appendChild(dialog);
@@ -853,7 +853,7 @@
 						if (!item) { return; }
 						var rawJson = item.getAttribute('data-panitia');
 						var pData = {};
-						try { pData = JSON.parse(rawJson); } catch (ex) {}
+						try { pData = JSON.parse(rawJson); } catch (ex) { }
 						if (pData.nama) {
 							appendPanitiaRow(pData);
 						}
@@ -965,7 +965,7 @@
 						if (pr.getAttribute('data-full')) {
 							fullObj = JSON.parse(pr.getAttribute('data-full')) || {};
 						}
-					} catch (exObj) {}
+					} catch (exObj) { }
 
 					panitia.push(Object.assign({}, fullObj, {
 						nama: pnama,
@@ -998,10 +998,15 @@
 	function switchAdminPane(paneId, activeTabEl) {
 		var isClassPane = /^\d+$/.test(String(paneId)) && parseInt(paneId, 10) > 0;
 		if (isClassPane && window._kgtkKelasDirty) {
-			try { sessionStorage.setItem('kgtk_open_pane', String(paneId)); } catch (ignore) {}
+			try { sessionStorage.setItem('kgtk_open_pane', String(paneId)); } catch (ignore) { }
 			window.location.hash = String(paneId);
 			window.location.reload();
 			return;
+		}
+		if (!activeTabEl) {
+			activeTabEl = isClassPane
+				? document.querySelector('.kgtk-tab[data-tab="kelola-peserta"]')
+				: document.querySelector('.kgtk-tab[data-tab="' + paneId + '"]');
 		}
 		var allTabs = document.querySelectorAll('.kgtk-tab');
 		var allPanes = document.querySelectorAll('.kgtk-pane');
@@ -1011,6 +1016,24 @@
 		Array.prototype.forEach.call(allPanes, function (p) {
 			p.classList.toggle('is-active', p.getAttribute('data-pane') === paneId);
 		});
+
+		// Tampilkan kartu kelas secara kontekstual hanya di Kelola Kelas dan Lembar Absen Kelas
+		var classSwitcher = document.getElementById('kgtk-class-switcher');
+		if (classSwitcher) {
+			var showSwitcher = (paneId === 'kelola-peserta' || isClassPane);
+			classSwitcher.style.display = showSwitcher ? '' : 'none';
+			var ctxEl = document.getElementById('kgtk-switcher-context');
+			if (ctxEl) {
+				if (isClassPane) {
+					ctxEl.textContent = 'Mode: Pindah Lembar Absen Kelas';
+					ctxEl.style.display = 'inline-flex';
+				} else {
+					ctxEl.textContent = '';
+					ctxEl.style.display = 'none';
+				}
+			}
+		}
+
 		if (window.history && window.history.replaceState) {
 			window.history.replaceState(null, '', '#' + paneId);
 		}
@@ -1031,12 +1054,29 @@
 		if (!t) { return; }
 		var id = t.getAttribute('data-tab');
 		if (!id) { return; }
-		if (t.classList.contains('is-active')) {
-			switchAdminPane('kelola-peserta', null);
-			return;
-		}
 		switchAdminPane(id, t);
 	});
+
+	/* Ringkasan Info Pelatihan Collapsible */
+	(function initSummaryToggle() {
+		var btnToggle = document.getElementById('kgtk-btn-toggle-summary');
+		var body = document.getElementById('kgtk-summary-body');
+		if (!btnToggle || !body) { return; }
+		function setOpen(open) {
+			body.hidden = !open;
+			btnToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+			btnToggle.innerHTML = open ? 'Sembunyikan Detail &#9652;' : 'Detail Info &#9662;';
+			try { sessionStorage.setItem('kgtk_summary_open', open ? '1' : '0'); } catch (ignore) { }
+		}
+		try {
+			if (sessionStorage.getItem('kgtk_summary_open') === '1') {
+				setOpen(true);
+			}
+		} catch (ignore) { }
+		btnToggle.addEventListener('click', function () {
+			setOpen(body.hidden);
+		});
+	})();
 
 	function activateTabFromHash() {
 		try {
@@ -1048,7 +1088,7 @@
 					return;
 				}
 			}
-		} catch (ignore) {}
+		} catch (ignore) { }
 		if (window.location.hash) {
 			var activeHash = window.location.hash.replace('#', '');
 			var activeTabEl = document.querySelector('.kgtk-tab[data-tab="' + activeHash + '"]');
@@ -1338,7 +1378,7 @@
 						applyPeran();
 						info.textContent = 'Data panitia tersimpan dari NIP sudah diisikan otomatis. Periksa dan edit bila perlu.';
 						info.hidden = false;
-					}).catch(function () {});
+					}).catch(function () { });
 				}
 			});
 		}
@@ -1532,7 +1572,7 @@
 				}).then(function () {
 					if (firstInvalid) {
 						firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
-						try { firstInvalid.focus(); } catch (errFocus) {}
+						try { firstInvalid.focus(); } catch (errFocus) { }
 					}
 				});
 				return;
@@ -1739,14 +1779,13 @@
 	var akhBtnDeadline = document.getElementById('kgtk-akh-btn-deadline');
 	var akhBtnHapusKelas = document.getElementById('kgtk-akh-btn-hapus-kelas');
 
-	// Hitung dan filter baris tabel peserta & panitia
+	// Hitung dan filter baris tabel peserta
 	function filterRows() {
 		var q = (searchInput ? searchInput.value : '').toLowerCase().trim();
 		var rows = document.querySelectorAll('#kgtk-tbl-peserta tbody tr');
 
 		var cntAll = 0;
 		var cntPeserta = 0;
-		var cntPanitia = 0;
 		var cntLain = 0;
 		var visIdx = 1;
 
@@ -1763,8 +1802,6 @@
 				cntAll++;
 				if (rowPeran === 'peserta') {
 					cntPeserta++;
-				} else if (rowPeran === 'panitia') {
-					cntPanitia++;
 				} else {
 					cntLain++;
 				}
@@ -1774,8 +1811,6 @@
 			var matchRole = true;
 			if (currentRoleFilter === 'peserta') {
 				matchRole = (rowPeran === 'peserta');
-			} else if (currentRoleFilter === 'panitia') {
-				matchRole = (rowPeran === 'panitia');
 			} else if (currentRoleFilter === 'lain') {
 				matchRole = (rowPeran !== 'peserta' && rowPeran !== 'panitia');
 			}
@@ -1794,8 +1829,6 @@
 		if (elAll) { elAll.textContent = String(cntAll); }
 		var elPes = document.getElementById('kgtk-role-cnt-peserta');
 		if (elPes) { elPes.textContent = String(cntPeserta); }
-		var elPan = document.getElementById('kgtk-role-cnt-panitia');
-		if (elPan) { elPan.textContent = String(cntPanitia); }
 		var elLain = document.getElementById('kgtk-role-cnt-lain');
 		if (elLain) { elLain.textContent = String(cntLain); }
 
@@ -1811,7 +1844,7 @@
 
 		// Update banner kelas aktif
 		if (filterVal === 'all') {
-			if (akhTitle) { akhTitle.textContent = 'Semua Pendaftar & Panitia'; }
+			if (akhTitle) { akhTitle.textContent = 'Semua Peserta'; }
 			if (akhBtnAbsen) { akhBtnAbsen.style.display = 'none'; }
 			if (akhBtnDeadline) { akhBtnDeadline.style.display = 'none'; }
 			if (akhBtnHapusKelas) { akhBtnHapusKelas.style.display = 'none'; }
@@ -1840,9 +1873,8 @@
 				var cardParticipants = 0;
 				if (cardEl) {
 					var sSlot = (cardEl.getAttribute('data-slot') || '0').split('/')[0];
-					var sPan = cardEl.getAttribute('data-panitia') || '0';
 					var sLain = cardEl.getAttribute('data-lain') || '0';
-					cardParticipants = (parseInt(sSlot, 10) || 0) + (parseInt(sPan, 10) || 0) + (parseInt(sLain, 10) || 0);
+					cardParticipants = (parseInt(sSlot, 10) || 0) + (parseInt(sLain, 10) || 0);
 				}
 				akhBtnHapusKelas.setAttribute('data-hapus-existing-kelas', String(filterVal));
 				akhBtnHapusKelas.setAttribute('data-kelas-nama', namaKelas);
@@ -1919,6 +1951,41 @@
 		});
 	}
 
+	// Pintasan langsung dari badge Panitia / Pengajar di kartu kelas & tombol Banner Belum Ada Kelas
+	document.addEventListener('click', function (e) {
+		var qBadge = e.target.closest('[data-quick-kelas][data-quick-role]');
+		if (qBadge) {
+			e.preventDefault();
+			e.stopPropagation();
+			var qKelas = qBadge.getAttribute('data-quick-kelas') || 'all';
+			var qRole = qBadge.getAttribute('data-quick-role') || 'all';
+			switchAdminPane('kelola-peserta', null);
+			currentRoleFilter = qRole;
+			Array.prototype.forEach.call(document.querySelectorAll('[data-role-filter]'), function (rb) {
+				rb.classList.toggle('is-active', rb.getAttribute('data-role-filter') === qRole);
+			});
+			setActiveFilter(qKelas);
+			if (akhTitle && akhTitle.scrollIntoView) {
+				akhTitle.scrollIntoView({ behavior: 'smooth', block: 'center' });
+			}
+			return;
+		}
+		var jumpBtn = e.target.closest('.kgtk-btn-jump-unassigned');
+		if (jumpBtn) {
+			e.preventDefault();
+			switchAdminPane('kelola-peserta', null);
+			currentRoleFilter = 'all';
+			Array.prototype.forEach.call(document.querySelectorAll('[data-role-filter]'), function (rb) {
+				rb.classList.toggle('is-active', rb.getAttribute('data-role-filter') === 'all');
+			});
+			setActiveFilter('0');
+			if (akhTitle && akhTitle.scrollIntoView) {
+				akhTitle.scrollIntoView({ behavior: 'smooth', block: 'center' });
+			}
+			return;
+		}
+	});
+
 	// Klik tombol filter kelas
 	document.addEventListener('click', function (e) {
 		var btn = e.target.closest('.kgtk-fbtn[data-filter]');
@@ -1930,19 +1997,34 @@
 			}
 			return;
 		}
-		// Klik kartu statistik
+		// Klik kartu statistik kelas
 		var scard = e.target.closest('.kgtk-scard');
 		if (scard) {
 			if (scard.closest('#kgtk-undangan-container')) { return; }
-			if (e.target.closest('[data-atur-deadline-kelas], [data-open-pane], [data-hapus-existing-kelas]')) { return; }
+			if (e.target.closest('[data-atur-deadline-kelas], [data-open-pane], [data-hapus-existing-kelas], [data-quick-kelas]')) { return; }
+			var fTarget = scard.getAttribute('data-filter');
 			var activePane = document.querySelector('.kgtk-pane.is-active');
 			var activePaneName = activePane ? activePane.getAttribute('data-pane') : '';
-			if (activePaneName !== 'panitia') {
-				switchAdminPane('kelola-peserta', null);
+			var isAbsenPane = /^\d+$/.test(activePaneName) && parseInt(activePaneName, 10) > 0;
+
+			if (isAbsenPane && fTarget && fTarget !== 'all' && fTarget !== '0') {
+				setActiveFilter(fTarget);
+				switchAdminPane(fTarget, null);
+				return;
 			}
-			setActiveFilter(scard.getAttribute('data-filter'));
+			switchAdminPane('kelola-peserta', null);
+			setActiveFilter(fTarget);
 			return;
 		}
+	});
+
+	// Dukungan keyboard (Enter / Space) untuk kartu kelas
+	document.addEventListener('keydown', function (e) {
+		if (e.key !== 'Enter' && e.key !== ' ') { return; }
+		var scard = e.target && e.target.closest ? e.target.closest('.kgtk-scard[data-filter]') : null;
+		if (!scard || e.target !== scard) { return; }
+		e.preventDefault();
+		scard.click();
 	});
 
 	/* Salin NIK 1-klik */
@@ -1972,7 +2054,7 @@
 			var ta = document.createElement('textarea');
 			ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
 			document.body.appendChild(ta); ta.select();
-			try { document.execCommand('copy'); cb(); } catch (err) {}
+			try { document.execCommand('copy'); cb(); } catch (err) { }
 			document.body.removeChild(ta);
 		}
 	});
@@ -2822,325 +2904,327 @@
 	/* Modal Biodata Peserta */
 	var modalBio = document.getElementById('kgtk-modal-biodata');
 	if (modalBio) {
-			var bioNama = document.getElementById('kgtk-bio-nama');
-			var bioSub = document.getElementById('kgtk-bio-sub');
-			var bioBody = document.getElementById('kgtk-bio-body');
-			var btnBioPdf = document.getElementById('kgtk-btn-bio-pdf');
-			var btnBioCetak = document.getElementById('kgtk-btn-bio-cetak');
-			var btnBioClose = document.getElementById('kgtk-btn-bio-close');
-			var btnBioBatal = document.getElementById('kgtk-btn-bio-batal');
-			var activeBioData = null;
+		var bioNama = document.getElementById('kgtk-bio-nama');
+		var bioSub = document.getElementById('kgtk-bio-sub');
+		var bioBody = document.getElementById('kgtk-bio-body');
+		var btnBioPdf = document.getElementById('kgtk-btn-bio-pdf');
+		var btnBioCetak = document.getElementById('kgtk-btn-bio-cetak');
+		var btnBioClose = document.getElementById('kgtk-btn-bio-close');
+		var btnBioBatal = document.getElementById('kgtk-btn-bio-batal');
+		var activeBioData = null;
 
-			var closeBioModal = function () {
-				modalBio.classList.remove('is-visible');
-				modalBio.style.display = 'none';
-				activeBioData = null;
-			};
+		var closeBioModal = function () {
+			modalBio.classList.remove('is-visible');
+			modalBio.style.display = 'none';
+			activeBioData = null;
+		};
 
-			if (btnBioClose) { btnBioClose.addEventListener('click', closeBioModal); }
-			if (btnBioBatal) { btnBioBatal.addEventListener('click', closeBioModal); }
-			modalBio.addEventListener('click', function (e) {
-				if (e.target === modalBio) { closeBioModal(); }
+		if (btnBioClose) { btnBioClose.addEventListener('click', closeBioModal); }
+		if (btnBioBatal) { btnBioBatal.addEventListener('click', closeBioModal); }
+		modalBio.addEventListener('click', function (e) {
+			if (e.target === modalBio) { closeBioModal(); }
+		});
+
+		var escHtml = function (s) {
+			return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+		};
+
+		document.addEventListener('click', function (e) {
+			var trigger = e.target.closest('[data-view-bio]');
+			if (!trigger) { return; }
+			e.preventDefault();
+			var tr = trigger.closest('tr');
+			if (!tr) { return; }
+			var raw = tr.getAttribute('data-biodata');
+			if (!raw) { return; }
+			try {
+				activeBioData = JSON.parse(raw);
+			} catch (err) {
+				return;
+			}
+
+			var b = activeBioData;
+			var namaLengkap = formatNamaGelar(b.nama, b.gelar_depan, b.gelar_belakang);
+			if (bioNama) { bioNama.textContent = namaLengkap; }
+			if (bioSub) { bioSub.textContent = (b.sekolah || '') + (b.kabkota && b.kabkota !== '-' ? ' · ' + b.kabkota : ''); }
+			if (btnBioPdf) { btnBioPdf.href = b.pdf_url || '#'; }
+
+			var waNum = (b.hp || '').replace(/^0/, '62').replace(/\D/g, '');
+			var waLink = waNum ? '<a href="https://wa.me/' + escHtml(waNum) + '" target="_blank" rel="noopener noreferrer" class="kgtk-wa-link" title="Kirim pesan WhatsApp"><span class="kgtk-wa-icon">&#128172;</span> ' + escHtml(b.hp) + '</a>' : escHtml(b.hp || '-');
+			var emailLink = b.email && b.email !== '-' ? '<a href="mailto:' + escHtml(b.email) + '" style="color:var(--blue);text-decoration:none;">' + escHtml(b.email) + '</a>' : '-';
+			var belajarLink = b.email_belajar && b.email_belajar !== '-' ? '<a href="mailto:' + escHtml(b.email_belajar) + '" style="color:var(--blue);text-decoration:none;">' + escHtml(b.email_belajar) + '</a>' : '<span class="kgtk-badge" style="background:#fef3c7;color:#92400e;border:1px solid #fde68a;font-size:11px;padding:2px 8px;border-radius:4px;">Belum ada Belajar.id</span>';
+
+			var rows = [
+				['Nama Lengkap', '<strong>' + escHtml(namaLengkap) + '</strong>'],
+				['Gelar Depan', escHtml((b.gelar_depan && b.gelar_depan !== '-') ? b.gelar_depan : '-')],
+				['Gelar Belakang', escHtml((b.gelar_belakang && b.gelar_belakang !== '-') ? b.gelar_belakang : '-')],
+				['NIK', '<div class="kgtk-nik-cell"><code class="kgtk-nik-code">' + escHtml(b.nik) + '</code><button type="button" class="kgtk-copy-btn" data-copy-nik="' + escHtml(b.nik) + '" title="Salin NIK">&#128203;</button></div>'],
+				['Tempat, Tanggal Lahir', escHtml((b.tempat_lahir && b.tempat_lahir !== '-' ? b.tempat_lahir + ', ' : '') + (b.tanggal_lahir || '-'))],
+				['Jenis Kelamin', escHtml(b.jenis_kelamin || '-')],
+				['NUPTK', escHtml(b.nuptk || '-')],
+				['NIP', escHtml(b.nip || '-')],
+				['Instansi', escHtml(b.sekolah || '-')],
+				['Kabupaten/Kota', escHtml(b.kabkota || '-')],
+				['Alamat Rumah / Tempat Tinggal', escHtml(b.alamat || '-')],
+				['Alamat Sekolah / Instansi', escHtml(b.alamat_instansi || '-')],
+				['Pangkat / Golongan', escHtml(b.pangkat_golongan || '-')],
+				['Agama', escHtml(b.agama || '-')],
+				['Pendidikan Terakhir', escHtml(b.pendidikan || '-')],
+				['Jabatan', escHtml(b.jabatan || b.jenis_gtk || '-')],
+				['Nama Bank', escHtml(b.bank || '-')],
+				['Nomor Rekening', escHtml(b.rekening || '-')],
+				['NPWP', escHtml(b.npwp || '-')],
+				['Pengalaman Jabatan', escHtml(b.pengalaman_jabatan || '-')],
+				['Peran', '<span class="kgtk-badge ' + (b.peran === 'Peserta' ? 'is-peserta' : 'is-lain') + '">' + escHtml(b.peran || 'Peserta') + '</span>'],
+				['Kelas Saat Ini', '<span class="kgtk-badge ' + (b.kelas_id === 0 ? 'is-unassigned-tag' : 'is-assigned-tag') + '">' + escHtml(b.kelas_label || '-') + '</span>'],
+				['No. HP / WhatsApp', waLink],
+				['Email', emailLink],
+				['Email Belajar.id', belajarLink],
+				['SIMPKB', escHtml(b.simpkb || '-')],
+				['Pelatihan', escHtml(b.pelatihan || '-')],
+				['Waktu Mendaftar', '<span style="color:var(--muted);">' + escHtml(b.created_at || '-') + '</span>']
+			];
+
+			var h = '<table class="kgtk-table kgtk-table--bio" style="width:100%;border-collapse:collapse;margin:4px 0;"><tbody>';
+			rows.forEach(function (r) {
+				h += '<tr>';
+				h += '<td style="width:34%;font-weight:600;color:var(--muted);padding:8px 10px;border-bottom:1px solid #f1f5f9;font-size:12.5px;vertical-align:middle;">' + r[0] + '</td>';
+				h += '<td style="width:3%;text-align:center;color:var(--muted);padding:8px 0;border-bottom:1px solid #f1f5f9;font-size:12.5px;vertical-align:middle;">:</td>';
+				h += '<td style="padding:8px 10px;border-bottom:1px solid #f1f5f9;font-size:13px;vertical-align:middle;">' + r[1] + '</td>';
+				h += '</tr>';
 			});
+			h += '</tbody></table>';
 
-			var escHtml = function (s) {
-				return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-			};
+			if (bioBody) { bioBody.innerHTML = h; }
+			modalBio.style.display = 'flex';
+			modalBio.classList.add('is-visible');
+		});
 
-			document.addEventListener('click', function (e) {
-				var trigger = e.target.closest('[data-view-bio]');
-				if (!trigger) { return; }
-				e.preventDefault();
-				var tr = trigger.closest('tr');
-				if (!tr) { return; }
-				var raw = tr.getAttribute('data-biodata');
-				if (!raw) { return; }
-				try {
-					activeBioData = JSON.parse(raw);
-				} catch (err) {
-					return;
+		if (btnBioCetak) {
+			btnBioCetak.addEventListener('click', function () {
+				if (!activeBioData) { return; }
+				var b = activeBioData;
+
+				function getKabkotaKegiatan(bio) {
+					var kab = (bio && bio.pelatihan_kabkota) || '';
+					var lok = (bio && bio.pelatihan_lok) || (typeof bio === 'string' ? bio : '');
+					var target = kab.trim() || lok.trim();
+					if (!target) { return 'Bintan'; }
+					var low = target.toLowerCase();
+					if (!kab.trim() && (low.indexOf('zoom') > -1 || low.indexOf('daring') > -1 || low.indexOf('online') > -1 || low.indexOf('lms') > -1)) {
+						return 'Bintan';
+					}
+					if (low.indexOf('tanjungpinang') > -1 || low.indexOf('tanjung pinang') > -1) { return 'Tanjungpinang'; }
+					if (low.indexOf('batam') > -1) { return 'Batam'; }
+					if (low.indexOf('bintan') > -1) { return 'Bintan'; }
+					if (low.indexOf('karimun') > -1) { return 'Karimun'; }
+					if (low.indexOf('natuna') > -1) { return 'Natuna'; }
+					if (low.indexOf('lingga') > -1) { return 'Lingga'; }
+					if (low.indexOf('anambas') > -1) { return 'Kepulauan Anambas'; }
+					var clean = target.replace(/^(kota|kabupaten|kab\.)\s+/i, '');
+					return clean || target;
 				}
 
-				var b = activeBioData;
+				var peranUpper = (b.peran || 'PESERTA').toUpperCase();
+				var rawLok = b.pelatihan_lok || (window.KGTK_PEL && window.KGTK_PEL.lokasi ? window.KGTK_PEL.lokasi : '');
+				var lokasiTxt = rawLok ? rawLok.replace(/^di\s+/i, '').trim() : '';
+				var nipTxt = b.nip || '-';
+				var kabkotaTxt = getKabkotaKegiatan(b);
 				var namaLengkap = formatNamaGelar(b.nama, b.gelar_depan, b.gelar_belakang);
-				if (bioNama) { bioNama.textContent = namaLengkap; }
-				if (bioSub) { bioSub.textContent = (b.sekolah || '') + (b.kabkota && b.kabkota !== '-' ? ' · ' + b.kabkota : ''); }
-				if (btnBioPdf) { btnBioPdf.href = b.pdf_url || '#'; }
 
-				var waNum = (b.hp || '').replace(/^0/, '62').replace(/\D/g, '');
-				var waLink = waNum ? '<a href="https://wa.me/' + escHtml(waNum) + '" target="_blank" rel="noopener noreferrer" class="kgtk-wa-link" title="Kirim pesan WhatsApp"><span class="kgtk-wa-icon">&#128172;</span> ' + escHtml(b.hp) + '</a>' : escHtml(b.hp || '-');
-				var emailLink = b.email && b.email !== '-' ? '<a href="mailto:' + escHtml(b.email) + '" style="color:var(--blue);text-decoration:none;">' + escHtml(b.email) + '</a>' : '-';
-				var belajarLink = b.email_belajar && b.email_belajar !== '-' ? '<a href="mailto:' + escHtml(b.email_belajar) + '" style="color:var(--blue);text-decoration:none;">' + escHtml(b.email_belajar) + '</a>' : '<span class="kgtk-badge" style="background:#fef3c7;color:#92400e;border:1px solid #fde68a;font-size:11px;padding:2px 8px;border-radius:4px;">Belum ada Belajar.id</span>';
+				var today = new Date();
+				var months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+				var tglCetak = today.getDate() + ' ' + months[today.getMonth()] + ' ' + today.getFullYear();
 
-				var rows = [
-					['Nama Lengkap', '<strong>' + escHtml(namaLengkap) + '</strong>'],
-					['Gelar Depan', escHtml((b.gelar_depan && b.gelar_depan !== '-') ? b.gelar_depan : '-')],
-					['Gelar Belakang', escHtml((b.gelar_belakang && b.gelar_belakang !== '-') ? b.gelar_belakang : '-')],
-					['NIK', '<div class="kgtk-nik-cell"><code class="kgtk-nik-code">' + escHtml(b.nik) + '</code><button type="button" class="kgtk-copy-btn" data-copy-nik="' + escHtml(b.nik) + '" title="Salin NIK">&#128203;</button></div>'],
-					['Tempat, Tanggal Lahir', escHtml((b.tempat_lahir && b.tempat_lahir !== '-' ? b.tempat_lahir + ', ' : '') + (b.tanggal_lahir || '-'))],
-					['Jenis Kelamin', escHtml(b.jenis_kelamin || '-')],
-					['NUPTK', escHtml(b.nuptk || '-')],
-					['NIP', escHtml(b.nip || '-')],
-					['Instansi', escHtml(b.sekolah || '-')],
-					['Kabupaten/Kota', escHtml(b.kabkota || '-')],
-					['Alamat Rumah / Tempat Tinggal', escHtml(b.alamat || '-')],
-					['Alamat Sekolah / Instansi', escHtml(b.alamat_instansi || '-')],
-					['Pangkat / Golongan', escHtml(b.pangkat_golongan || '-')],
-					['Agama', escHtml(b.agama || '-')],
-					['Pendidikan Terakhir', escHtml(b.pendidikan || '-')],
-					['Jabatan', escHtml(b.jabatan || b.jenis_gtk || '-')],
-					['Nama Bank', escHtml(b.bank || '-')],
-					['Nomor Rekening', escHtml(b.rekening || '-')],
-					['NPWP', escHtml(b.npwp || '-')],
-					['Pengalaman Jabatan', escHtml(b.pengalaman_jabatan || '-')],
-					['Peran', '<span class="kgtk-badge ' + (b.peran === 'Peserta' ? 'is-peserta' : 'is-lain') + '">' + escHtml(b.peran || 'Peserta') + '</span>'],
-					['Kelas Saat Ini', '<span class="kgtk-badge ' + (b.kelas_id === 0 ? 'is-unassigned-tag' : 'is-assigned-tag') + '">' + escHtml(b.kelas_label || '-') + '</span>'],
-					['No. HP / WhatsApp', waLink],
-					['Email', emailLink],
-					['Email Belajar.id', belajarLink],
-					['SIMPKB', escHtml(b.simpkb || '-')],
-					['Pelatihan', escHtml(b.pelatihan || '-')],
-					['Waktu Mendaftar', '<span style="color:var(--muted);">' + escHtml(b.created_at || '-') + '</span>']
+				var ttlTxt = '-';
+				var tglFmt = b.tanggal_lahir || '';
+				if (tglFmt && /^\d{4}-\d{2}-\d{2}$/.test(tglFmt)) {
+					var pDate = tglFmt.split('-');
+					var mIdx = parseInt(pDate[1], 10) - 1;
+					if (mIdx >= 0 && mIdx < 12) {
+						tglFmt = parseInt(pDate[2], 10) + ' ' + months[mIdx] + ' ' + pDate[0];
+					}
+				}
+				if (b.tempat_lahir && b.tempat_lahir !== '-' && tglFmt && tglFmt !== '-') {
+					ttlTxt = b.tempat_lahir + ', ' + tglFmt;
+				} else if (b.tempat_lahir && b.tempat_lahir !== '-') {
+					ttlTxt = b.tempat_lahir;
+				} else if (tglFmt && tglFmt !== '-') {
+					ttlTxt = tglFmt;
+				}
+
+				var bioRows = [
+					['NAMA', namaLengkap],
+					['NIP', nipTxt],
+					['TEMPAT/TANGGAL LAHIR', ttlTxt],
+					['PANGKAT/GOLONGAN', b.pangkat_golongan || '-'],
+					['PENDIDIKAN TERAKHIR', b.pendidikan || '-'],
+					['JENIS KELAMIN', b.jenis_kelamin || '-'],
+					['AGAMA', b.agama || '-'],
+					['JABATAN', b.jabatan || b.jenis_gtk || '-'],
+					['INSTANSI TEMPAT TUGAS', b.sekolah || '-'],
+					['ALAMAT INSTANSI', b.alamat_instansi || '-'],
+					['NO. HP/WHATSAPP', b.hp || '-'],
+					['EMAIL', b.email || b.email_belajar || '-'],
+					['NAMA BANK', b.bank || '-'],
+					['NOMOR REKENING', b.rekening || '-']
 				];
 
-				var h = '<table class="kgtk-table kgtk-table--bio" style="width:100%;border-collapse:collapse;margin:4px 0;"><tbody>';
-				rows.forEach(function (r) {
-					h += '<tr>';
-					h += '<td style="width:34%;font-weight:600;color:var(--muted);padding:8px 10px;border-bottom:1px solid #f1f5f9;font-size:12.5px;vertical-align:middle;">' + r[0] + '</td>';
-					h += '<td style="width:3%;text-align:center;color:var(--muted);padding:8px 0;border-bottom:1px solid #f1f5f9;font-size:12.5px;vertical-align:middle;">:</td>';
-					h += '<td style="padding:8px 10px;border-bottom:1px solid #f1f5f9;font-size:13px;vertical-align:middle;">' + r[1] + '</td>';
-					h += '</tr>';
-				});
-				h += '</tbody></table>';
+				var trRows = bioRows.map(function (r) {
+					return '<tr><td class="lbl">' + escHtml(r[0]) + '</td><td class="sep">:</td><td class="val">' + escHtml(r[1] || '-') + '</td></tr>';
+				}).join('');
 
-				if (bioBody) { bioBody.innerHTML = h; }
-				modalBio.style.display = 'flex';
-				modalBio.classList.add('is-visible');
-			});
-
-			if (btnBioCetak) {
-				btnBioCetak.addEventListener('click', function () {
-					if (!activeBioData) { return; }
-					var b = activeBioData;
-
-					function getKabkotaKegiatan(bio) {
-						var kab = (bio && bio.pelatihan_kabkota) || '';
-						var lok = (bio && bio.pelatihan_lok) || (typeof bio === 'string' ? bio : '');
-						var target = kab.trim() || lok.trim();
-						if (!target) { return 'Bintan'; }
-						var low = target.toLowerCase();
-						if (!kab.trim() && (low.indexOf('zoom') > -1 || low.indexOf('daring') > -1 || low.indexOf('online') > -1 || low.indexOf('lms') > -1)) {
-							return 'Bintan';
-						}
-						if (low.indexOf('tanjungpinang') > -1 || low.indexOf('tanjung pinang') > -1) { return 'Tanjungpinang'; }
-						if (low.indexOf('batam') > -1) { return 'Batam'; }
-						if (low.indexOf('bintan') > -1) { return 'Bintan'; }
-						if (low.indexOf('karimun') > -1) { return 'Karimun'; }
-						if (low.indexOf('natuna') > -1) { return 'Natuna'; }
-						if (low.indexOf('lingga') > -1) { return 'Lingga'; }
-						if (low.indexOf('anambas') > -1) { return 'Kepulauan Anambas'; }
-						var clean = target.replace(/^(kota|kabupaten|kab\.)\s+/i, '');
-						return clean || target;
+				var kop = C.kop_html || '';
+				if (!kop) {
+					var domKop = document.querySelector('.kgtk-kop-wrap');
+					if (domKop) {
+						kop = domKop.outerHTML;
 					}
+				}
 
-					var peranUpper = (b.peran || 'PESERTA').toUpperCase();
-					var rawLok = b.pelatihan_lok || (window.KGTK_PEL && window.KGTK_PEL.lokasi ? window.KGTK_PEL.lokasi : '');
-					var lokasiTxt = rawLok ? rawLok.replace(/^di\s+/i, '').trim() : '';
-					var nipTxt = b.nip || '-';
-					var kabkotaTxt = getKabkotaKegiatan(b);
-					var namaLengkap = formatNamaGelar(b.nama, b.gelar_depan, b.gelar_belakang);
-
-					var today = new Date();
-					var months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-					var tglCetak = today.getDate() + ' ' + months[today.getMonth()] + ' ' + today.getFullYear();
-
-					var ttlTxt = '-';
-					var tglFmt = b.tanggal_lahir || '';
-					if (tglFmt && /^\d{4}-\d{2}-\d{2}$/.test(tglFmt)) {
-						var pDate = tglFmt.split('-');
-						var mIdx = parseInt(pDate[1], 10) - 1;
-						if (mIdx >= 0 && mIdx < 12) {
-							tglFmt = parseInt(pDate[2], 10) + ' ' + months[mIdx] + ' ' + pDate[0];
-						}
-					}
-					if (b.tempat_lahir && b.tempat_lahir !== '-' && tglFmt && tglFmt !== '-') {
-						ttlTxt = b.tempat_lahir + ', ' + tglFmt;
-					} else if (b.tempat_lahir && b.tempat_lahir !== '-') {
-						ttlTxt = b.tempat_lahir;
-					} else if (tglFmt && tglFmt !== '-') {
-						ttlTxt = tglFmt;
-					}
-
-					var bioRows = [
-						['NAMA', namaLengkap],
-						['NIP', nipTxt],
-						['TEMPAT/TANGGAL LAHIR', ttlTxt],
-						['PANGKAT/GOLONGAN', b.pangkat_golongan || '-'],
-						['PENDIDIKAN TERAKHIR', b.pendidikan || '-'],
-						['JENIS KELAMIN', b.jenis_kelamin || '-'],
-						['AGAMA', b.agama || '-'],
-						['JABATAN', b.jabatan || b.jenis_gtk || '-'],
-						['INSTANSI TEMPAT TUGAS', b.sekolah || '-'],
-						['ALAMAT INSTANSI', b.alamat_instansi || '-'],
-						['NO. HP/WHATSAPP', b.hp || '-'],
-						['EMAIL', b.email || b.email_belajar || '-'],
-						['NAMA BANK', b.bank || '-'],
-						['NOMOR REKENING', b.rekening || '-']
-					];
-
-					var trRows = bioRows.map(function (r) {
-						return '<tr><td class="lbl">' + escHtml(r[0]) + '</td><td class="sep">:</td><td class="val">' + escHtml(r[1] || '-') + '</td></tr>';
-					}).join('');
-
-					var kop = C.kop_html || '';
-					if (!kop) {
-						var domKop = document.querySelector('.kgtk-kop-wrap');
-						if (domKop) {
-							kop = domKop.outerHTML;
-						}
-					}
-
-					var formatRentangTgl = function (mulai, selesai) {
-						if (!mulai) { return ''; }
-						var parse = function (s) {
-							if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(s)) { return null; }
-							var p = s.split('-');
-							return { y: p[0], m: parseInt(p[1], 10) - 1, d: parseInt(p[2], 10) };
-						};
-						var d1 = parse(mulai);
-						var d2 = parse(selesai);
-						if (!d1) { return mulai; }
-						if (!d2 || mulai === selesai) {
-							return d1.d + ' ' + months[d1.m] + ' ' + d1.y;
-						}
-						if (d1.y === d2.y && d1.m === d2.m) {
-							return d1.d + ' - ' + d2.d + ' ' + months[d1.m] + ' ' + d1.y;
-						}
-						if (d1.y === d2.y) {
-							return d1.d + ' ' + months[d1.m] + ' - ' + d2.d + ' ' + months[d2.m] + ' ' + d1.y;
-						}
-						return d1.d + ' ' + months[d1.m] + ' ' + d1.y + ' - ' + d2.d + ' ' + months[d2.m] + ' ' + d2.y;
+				var formatRentangTgl = function (mulai, selesai) {
+					if (!mulai) { return ''; }
+					var parse = function (s) {
+						if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(s)) { return null; }
+						var p = s.split('-');
+						return { y: p[0], m: parseInt(p[1], 10) - 1, d: parseInt(p[2], 10) };
 					};
-
-					var tglTxt = b.pelatihan_tgl || '';
-					if (!tglTxt && window.KGTK_PEL) {
-						var km = b.kelas_tanggal_mulai || window.KGTK_PEL.tanggal_mulai;
-						var ks = b.kelas_tanggal_selesai || window.KGTK_PEL.tanggal_selesai || km;
-						if (km) {
-							tglTxt = formatRentangTgl(km, ks);
-						}
+					var d1 = parse(mulai);
+					var d2 = parse(selesai);
+					if (!d1) { return mulai; }
+					if (!d2 || mulai === selesai) {
+						return d1.d + ' ' + months[d1.m] + ' ' + d1.y;
 					}
-					if (!tglTxt) {
-						var docTgl = document.querySelector('.kgtk-doc-tanggal');
-						if (docTgl && docTgl.textContent) {
-							tglTxt = docTgl.textContent.trim();
-						}
+					if (d1.y === d2.y && d1.m === d2.m) {
+						return d1.d + ' - ' + d2.d + ' ' + months[d1.m] + ' ' + d1.y;
 					}
-					var tglDisplay = tglTxt ? tglTxt.replace(/^tanggal\s*[:\-]?\s*/i, '').trim() : '';
-
-					var pelNama = b.pelatihan || (window.KGTK_PEL && window.KGTK_PEL.nama ? window.KGTK_PEL.nama : '');
-					if (!pelNama) {
-						var docNama = document.querySelector('.kgtk-doc-nama');
-						if (docNama && docNama.textContent) {
-							pelNama = docNama.textContent.trim();
-						}
+					if (d1.y === d2.y) {
+						return d1.d + ' ' + months[d1.m] + ' - ' + d2.d + ' ' + months[d2.m] + ' ' + d1.y;
 					}
+					return d1.d + ' ' + months[d1.m] + ' ' + d1.y + ' - ' + d2.d + ' ' + months[d2.m] + ' ' + d2.y;
+				};
 
-					var html = '<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><title>&nbsp;</title>' +
-						'<style>' +
-						'@page{size:A4 portrait;margin:0!important}' +
-						'body{font-family:\'Times New Roman\',Times,Georgia,serif;margin:0!important;padding:1.5cm 2.2cm 1.5cm 2.8cm!important;box-sizing:border-box!important;color:#000;line-height:1.35;background:#fff}' +
-						'.kgtk-kop-wrap{width:100%;text-align:center;margin:0 auto 14px}' +
-						'.kgtk-kop-tbl{margin:0 auto!important;border-collapse:collapse;border:0;width:auto!important}' +
-						'.kgtk-kop-tbl td{border:0!important;vertical-align:middle}' +
-						'.kgtk-kop-tbl td.kgtk-kop-line{width:1.5px!important;max-width:1.5px!important;min-width:1.5px!important;background-color:#0083C4!important;padding:0!important;border:0!important;font-size:1px!important;line-height:1px!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}' +
-						'.kgtk-kop-tbl td.kgtk-kop-line div{width:1.5px!important;height:62px!important;background-color:#0083C4!important;border:0!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}' +
-						'.kgtk-kop-tbl img{height:78px!important;max-height:78px!important;width:auto!important;display:inline-block!important;vertical-align:middle!important}' +
-						'.title-box{text-align:center;margin:6pt 0 10pt;font-family:\'Times New Roman\',Times,Georgia,serif}' +
-						'.title-main{font-size:15pt;font-weight:bold;text-transform:uppercase;margin-bottom:4px;letter-spacing:0.5px}' +
-						'.title-sub{font-size:13pt;line-height:1.3;margin-bottom:2px;font-weight:bold}' +
-						'.title-date{font-size:13pt;margin-bottom:2px}' +
-						'.title-loc{font-size:13pt;margin-bottom:10pt}' +
-						'table.bio-box{width:100%;border-collapse:collapse;border:1.5px solid #000;margin-bottom:14px}' +
-						'table.bio-box td{padding:3.5px 10px;font-size:11.5pt;vertical-align:top;border:0!important}' +
-						'td.lbl{width:34%}' +
-						'td.sep{width:3%;text-align:center}' +
-						'td.val{width:63%}' +
-						'table.ttd-tbl{width:100%;border-collapse:collapse;margin-top:10px}' +
-						'table.ttd-tbl td{border:0!important;vertical-align:top}' +
-						'td.ttd-right{width:250px;text-align:center;font-size:12pt}' +
-						'.space{height:50px}' +
-						'@media print{body{padding:1.5cm 2.2cm 1.5cm 2.8cm!important}}' +
-						'</style></head><body>' +
-						kop +
-						'<div class="title-box">' +
-						'<div class="title-main">BIODATA ' + escHtml(peranUpper) + '</div>' +
-						(pelNama ? '<div class="title-sub">' + escHtml(pelNama) + '</div>' : '') +
-						(tglDisplay ? '<div class="title-date">' + escHtml(tglDisplay) + '</div>' : '') +
-						(lokasiTxt ? '<div class="title-loc">' + escHtml(lokasiTxt) + '</div>' : '') +
-						'</div>' +
-						'<table class="bio-box">' + trRows + '</table>' +
-						'<table class="ttd-tbl"><tr><td>&nbsp;</td><td class="ttd-right">' +
-						'<div>' + escHtml(kabkotaTxt) + ', ' + escHtml(tglCetak) + '</div>' +
-						'<div class="space">&nbsp;</div>' +
-						'<div><strong>' + escHtml(namaLengkap) + '</strong></div>' +
-						'</td></tr></table>' +
-						'<script>' +
-						'window.addEventListener("load", function(){ setTimeout(function(){ window.focus(); window.print(); }, 250); });' +
-						'<\/script>' +
-						'</body></html>';
+				var tglTxt = b.pelatihan_tgl || '';
+				if (!tglTxt && window.KGTK_PEL) {
+					var km = b.kelas_tanggal_mulai || window.KGTK_PEL.tanggal_mulai;
+					var ks = b.kelas_tanggal_selesai || window.KGTK_PEL.tanggal_selesai || km;
+					if (km) {
+						tglTxt = formatRentangTgl(km, ks);
+					}
+				}
+				if (!tglTxt) {
+					var docTgl = document.querySelector('.kgtk-doc-tanggal');
+					if (docTgl && docTgl.textContent) {
+						tglTxt = docTgl.textContent.trim();
+					}
+				}
+				var tglDisplay = tglTxt ? tglTxt.replace(/^tanggal\s*[:\-]?\s*/i, '').trim() : '';
 
-					var printViaIframe = function (docHtml) {
-						var frame = document.getElementById('kgtk-print-biodata-frame');
-						if (!frame) {
-							frame = document.createElement('iframe');
-							frame.id = 'kgtk-print-biodata-frame';
-							frame.style.position = 'fixed';
-							frame.style.right = '0';
-							frame.style.bottom = '0';
-							frame.style.width = '0';
-							frame.style.height = '0';
-							frame.style.border = '0';
-							document.body.appendChild(frame);
+				var pelNama = b.pelatihan || (window.KGTK_PEL && window.KGTK_PEL.nama ? window.KGTK_PEL.nama : '');
+				if (!pelNama) {
+					var docNama = document.querySelector('.kgtk-doc-nama');
+					if (docNama && docNama.textContent) {
+						pelNama = docNama.textContent.trim();
+					}
+				}
+
+				var html = '<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><title>&nbsp;</title>' +
+					'<style>' +
+					'@page{size:A4 portrait;margin:0!important}' +
+					'body{font-family:\'Times New Roman\',Times,Georgia,serif;margin:0!important;padding:1.2cm 1.5cm 1.2cm 1.5cm!important;box-sizing:border-box!important;color:#000;line-height:1.35;background:#fff}' +
+					'.kgtk-kop-wrap{width:100%;text-align:center;margin:0 auto 14px}' +
+					'.kgtk-kop-tbl{width:100%!important;margin:0 auto!important;border-collapse:collapse;border:0}' +
+					'.kgtk-kop-tbl td{border:0!important;vertical-align:middle}' +
+					'.kgtk-kop-tbl td.kgtk-kop-left{width:49%!important;text-align:right!important;padding:0 10px 0 0!important}' +
+					'.kgtk-kop-tbl td.kgtk-kop-right{width:49%!important;text-align:left!important;padding:0 0 0 10px!important}' +
+					'.kgtk-kop-tbl td.kgtk-kop-line{width:1.5px!important;max-width:1.5px!important;min-width:1.5px!important;background-color:#0083C4!important;padding:0!important;border:0!important;font-size:1px!important;line-height:1px!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}' +
+					'.kgtk-kop-tbl td.kgtk-kop-line div{width:1.5px!important;height:62px!important;background-color:#0083C4!important;border:0!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}' +
+					'.kgtk-kop-tbl img{height:76px!important;max-height:76px!important;width:auto!important;display:inline-block!important;vertical-align:middle!important}' +
+					'.title-box{width:85%;text-align:center;margin:6pt auto 10pt;font-family:\'Times New Roman\',Times,Georgia,serif}' +
+					'.title-main{font-size:15pt;font-weight:bold;text-transform:uppercase;margin-bottom:4px;letter-spacing:0.5px}' +
+					'.title-sub{font-size:13pt;line-height:1.3;margin-bottom:2px;font-weight:bold}' +
+					'.title-date{font-size:13pt;margin-bottom:2px}' +
+					'.title-loc{font-size:13pt;margin-bottom:10pt}' +
+					'table.bio-box{width:85%;border-collapse:collapse;border:1.5px solid #000;margin:0 auto 14px}' +
+					'table.bio-box td{padding:3.5px 10px;font-size:11.5pt;vertical-align:top;border:0!important}' +
+					'td.lbl{width:34%}' +
+					'td.sep{width:3%;text-align:center}' +
+					'td.val{width:63%}' +
+					'table.ttd-tbl{width:85%;border-collapse:collapse;margin:10px auto 0}' +
+					'table.ttd-tbl td{border:0!important;vertical-align:top}' +
+					'td.ttd-right{width:250px;text-align:center;font-size:12pt}' +
+					'.space{height:50px}' +
+					'@media print{body{padding:1.5cm 2.2cm 1.5cm 2.8cm!important}}' +
+					'</style></head><body>' +
+					kop +
+					'<div class="title-box">' +
+					'<div class="title-main">BIODATA ' + escHtml(peranUpper) + '</div>' +
+					(pelNama ? '<div class="title-sub">' + escHtml(pelNama) + '</div>' : '') +
+					(tglDisplay ? '<div class="title-date">' + escHtml(tglDisplay) + '</div>' : '') +
+					(lokasiTxt ? '<div class="title-loc">' + escHtml(lokasiTxt) + '</div>' : '') +
+					'</div>' +
+					'<table class="bio-box">' + trRows + '</table>' +
+					'<table class="ttd-tbl"><tr><td>&nbsp;</td><td class="ttd-right">' +
+					'<div>' + escHtml(kabkotaTxt) + ', ' + escHtml(tglCetak) + '</div>' +
+					'<div class="space">&nbsp;</div>' +
+					'<div><strong>' + escHtml(namaLengkap) + '</strong></div>' +
+					'</td></tr></table>' +
+					'<script>' +
+					'window.addEventListener("load", function(){ setTimeout(function(){ window.focus(); window.print(); }, 250); });' +
+					'<\/script>' +
+					'</body></html>';
+
+				var printViaIframe = function (docHtml) {
+					var frame = document.getElementById('kgtk-print-biodata-frame');
+					if (!frame) {
+						frame = document.createElement('iframe');
+						frame.id = 'kgtk-print-biodata-frame';
+						frame.style.position = 'fixed';
+						frame.style.right = '0';
+						frame.style.bottom = '0';
+						frame.style.width = '0';
+						frame.style.height = '0';
+						frame.style.border = '0';
+						document.body.appendChild(frame);
+					}
+					var fDoc = frame.contentWindow || frame.contentDocument;
+					if (fDoc.document) { fDoc = fDoc.document; }
+					fDoc.open();
+					fDoc.write(docHtml);
+					fDoc.close();
+					setTimeout(function () {
+						try {
+							frame.contentWindow.focus();
+							frame.contentWindow.print();
+						} catch (e) {
+							window.print();
 						}
-						var fDoc = frame.contentWindow || frame.contentDocument;
-						if (fDoc.document) { fDoc = fDoc.document; }
-						fDoc.open();
-						fDoc.write(docHtml);
-						fDoc.close();
+					}, 350);
+				};
+
+				try {
+					var w = window.open('', '_blank', 'width=850,height=800');
+					if (w && !w.closed) {
+						w.document.open();
+						w.document.write(html);
+						w.document.close();
+						w.focus();
 						setTimeout(function () {
 							try {
-								frame.contentWindow.focus();
-								frame.contentWindow.print();
-							} catch (e) {
-								window.print();
+								w.print();
+							} catch (errP) {
+								printViaIframe(html);
 							}
-						}, 350);
-					};
-
-					try {
-						var w = window.open('', '_blank', 'width=850,height=800');
-						if (w && !w.closed) {
-							w.document.open();
-							w.document.write(html);
-							w.document.close();
-							w.focus();
-							setTimeout(function () {
-								try {
-									w.print();
-								} catch (errP) {
-									printViaIframe(html);
-								}
-							}, 400);
-						} else {
-							printViaIframe(html);
-						}
-					} catch (errOpen) {
+						}, 400);
+					} else {
 						printViaIframe(html);
 					}
-				});
-			}
+				} catch (errOpen) {
+					printViaIframe(html);
+				}
+			});
 		}
+	}
 
 	/* Tombol Impor Data di Header Pelatihan */
 	var btnImpHeader = document.getElementById('kgtk-btn-impor-header');
@@ -3283,7 +3367,7 @@
 			if (tr) {
 				try {
 					bio = JSON.parse(tr.getAttribute('data-biodata'));
-				} catch (err) {}
+				} catch (err) { }
 			}
 			openEditPsModal(psId, bio);
 		});
@@ -3558,9 +3642,9 @@
 					'<td>' + sekolahTxt + '</td>' +
 					'<td><span class="kgtk-badge" style="background:#e0f2fe;color:#0369a1;font-size:11px;padding:1px 6px;">' + esc(g.peran || 'Peserta') + '</span></td>' +
 					'<td style="text-align:center;">' +
-						'<button type="button" class="kgtk-btn kgtk-btn--navy kgtk-btn-pulihkan-act" data-nik="' + esc(g.nik) + '" data-nama="' + esc(g.nama_tampil || g.nama) + '" style="font-size:11.5px;padding:4px 10px;white-space:nowrap;">+ Daftarkan Kembali</button>' +
+					'<button type="button" class="kgtk-btn kgtk-btn--navy kgtk-btn-pulihkan-act" data-nik="' + esc(g.nik) + '" data-nama="' + esc(g.nama_tampil || g.nama) + '" style="font-size:11.5px;padding:4px 10px;white-space:nowrap;">+ Daftarkan Kembali</button>' +
 					'</td>' +
-				'</tr>';
+					'</tr>';
 			}).join('');
 
 			tbodyPulihkan.innerHTML = rows;
@@ -3730,6 +3814,38 @@
 			} else {
 				link.setAttribute('href', cleanHref);
 			}
+		});
+	}
+
+	var exportTglTtdInput = document.getElementById('kgtk-export-pdf-tgl-ttd');
+	function updateExportLinksTglTtd(val) {
+		var modalExport = document.getElementById('kgtk-modal-export-pdf');
+		if (!modalExport) { return; }
+		var links = modalExport.querySelectorAll('.kgtk-export-item');
+		Array.prototype.forEach.call(links, function (link) {
+			var href = link.getAttribute('href');
+			if (!href || href.indexOf('kgtk_semua_biodata_pdf') === -1) { return; }
+			var re = /([?&])tgl_ttd=[^&]*(&|$)/;
+			var cleanHref = href.replace(re, function (m, p1, p2) {
+				return p2 === '&' ? p1 : '';
+			}).replace(/(&|\?)$/, '');
+			if (val) {
+				var sep = cleanHref.indexOf('?') !== -1 ? '&' : '?';
+				link.setAttribute('href', cleanHref + sep + 'tgl_ttd=' + encodeURIComponent(val));
+			} else {
+				link.setAttribute('href', cleanHref);
+			}
+		});
+	}
+	if (exportTglTtdInput) {
+		if (exportTglTtdInput.value) {
+			updateExportLinksTglTtd(exportTglTtdInput.value);
+		}
+		exportTglTtdInput.addEventListener('change', function () {
+			updateExportLinksTglTtd(this.value);
+		});
+		exportTglTtdInput.addEventListener('input', function () {
+			updateExportLinksTglTtd(this.value);
 		});
 	}
 
@@ -4101,7 +4217,7 @@
 					if (!tr) { return; }
 					var raw = tr.getAttribute('data-json');
 					var data = {};
-					try { data = JSON.parse(raw); } catch (ex) {}
+					try { data = JSON.parse(raw); } catch (ex) { }
 					openModal('Edit Data Panitia', data);
 					return;
 				}
@@ -4426,12 +4542,12 @@
 					itemRow.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 10px;background:#fff;border:1px solid #cbd5e1;border-radius:8px;';
 					itemRow.innerHTML =
 						'<div style="display:inline-flex;flex-direction:column;gap:2px;margin-right:2px;">' +
-							'<button type="button" class="kgtk-btn-ek-up" title="Pindah urutan ke atas" style="border:1px solid #cbd5e1;background:#f8fafc;color:#0b2d56;padding:0 5px;line-height:12px;height:15px;font-size:9px;border-radius:3px;">&#9650;</button>' +
-							'<button type="button" class="kgtk-btn-ek-down" title="Pindah urutan ke bawah" style="border:1px solid #cbd5e1;background:#f8fafc;color:#0b2d56;padding:0 5px;line-height:12px;height:15px;font-size:9px;border-radius:3px;">&#9660;</button>' +
+						'<button type="button" class="kgtk-btn-ek-up" title="Pindah urutan ke atas" style="border:1px solid #cbd5e1;background:#f8fafc;color:#0b2d56;padding:0 5px;line-height:12px;height:15px;font-size:9px;border-radius:3px;">&#9650;</button>' +
+						'<button type="button" class="kgtk-btn-ek-down" title="Pindah urutan ke bawah" style="border:1px solid #cbd5e1;background:#f8fafc;color:#0b2d56;padding:0 5px;line-height:12px;height:15px;font-size:9px;border-radius:3px;">&#9660;</button>' +
 						'</div>' +
 						'<span class="kgtk-ek-num" style="font-size:12px;font-weight:700;color:#64748b;min-width:18px;text-align:center;">' + (kIdx + 1) + '.</span>' +
 						'<label class="kgtk-slot" style="font-size:12px;font-weight:600;color:#0b2d56;">Nama Kelas * ' +
-							'<input type="text" class="kgtk-input" data-ek-nama value="' + esc(kNama) + '" maxlength="30" required placeholder="Nama kelas" style="width:145px;min-height:32px;padding:4px 8px;font-weight:700;color:#0b2d56;">' +
+						'<input type="text" class="kgtk-input" data-ek-nama value="' + esc(kNama) + '" maxlength="30" required placeholder="Nama kelas" style="width:145px;min-height:32px;padding:4px 8px;font-weight:700;color:#0b2d56;">' +
 						'</label>' +
 						'<label class="kgtk-slot" style="font-size:12px;">Mulai <input type="date" class="kgtk-input" data-ek-mulai style="width:130px;padding:4px 6px;min-height:32px;"></label>' +
 						'<label class="kgtk-slot" style="font-size:12px;">Selesai <input type="date" class="kgtk-input" data-ek-selesai style="width:130px;padding:4px 6px;min-height:32px;"></label>' +
@@ -4495,7 +4611,7 @@
 		if (btn) {
 			var raw = btn.getAttribute('data-pelatihan');
 			var data = {};
-			try { data = JSON.parse(raw); } catch (ex) {}
+			try { data = JSON.parse(raw); } catch (ex) { }
 			openEditPelatihanModal(data);
 			return;
 		}
@@ -4503,7 +4619,7 @@
 		if (detailBtn) {
 			var rawD = detailBtn.getAttribute('data-pelatihan');
 			var dataD = {};
-			try { dataD = JSON.parse(rawD); } catch (ex) {}
+			try { dataD = JSON.parse(rawD); } catch (ex) { }
 			openEditPelatihanModal(dataD);
 			return;
 		}
@@ -4687,9 +4803,9 @@
 			'<label class="kgtk-slot kgtk-kelas-tgl" title="Tanggal Selesai Kelas (opsional)">Selesai <input type="date" class="kgtk-input" data-ktgl-selesai aria-label="Tanggal selesai kelas"></label>' +
 			'<label class="kgtk-slot kgtk-kelas-tgl" title="Batas Waktu Pendaftaran Kelas (opsional)">Batas Daftar <input type="datetime-local" class="kgtk-input" data-kdeadline style="width:182px;" aria-label="Batas pendaftaran kelas"></label>' +
 			'<div class="kgtk-row-actions">' +
-				'<button type="button" class="kgtk-iconbtn" data-up data-move="up" title="Geser ke atas" aria-label="Geser ke atas">&#8593;</button>' +
-				'<button type="button" class="kgtk-iconbtn" data-down data-move="down" title="Geser ke bawah" aria-label="Geser ke bawah">&#8595;</button>' +
-				'<button type="button" class="kgtk-iconbtn kgtk-iconbtn--del" data-del title="Hapus baris" aria-label="Hapus baris">&times;</button>' +
+			'<button type="button" class="kgtk-iconbtn" data-up data-move="up" title="Geser ke atas" aria-label="Geser ke atas">&#8593;</button>' +
+			'<button type="button" class="kgtk-iconbtn" data-down data-move="down" title="Geser ke bawah" aria-label="Geser ke bawah">&#8595;</button>' +
+			'<button type="button" class="kgtk-iconbtn kgtk-iconbtn--del" data-del title="Hapus baris" aria-label="Hapus baris">&times;</button>' +
 			'</div>';
 		var namaInput = row.querySelector('[data-knama]');
 		var slotInput = row.querySelector('[data-kslot]');
@@ -4761,8 +4877,8 @@
 					exRow.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 10px;background:#fff;border:1px solid #cbd5e1;border-radius:8px;';
 					exRow.innerHTML =
 						'<div style="min-width:140px;flex:1 1 140px;">' +
-							'<strong style="font-size:13px;color:#0b2d56;display:block;">' + esc(kNama) + '</strong>' +
-							'<span style="font-size:11.5px;color:#64748b;">' + terisi + '/' + slot + ' slot terisi</span>' +
+						'<strong style="font-size:13px;color:#0b2d56;display:block;">' + esc(kNama) + '</strong>' +
+						'<span style="font-size:11.5px;color:#64748b;">' + terisi + '/' + slot + ' slot terisi</span>' +
 						'</div>' +
 						'<label class="kgtk-slot" style="font-size:12px;">Mulai <input type="date" class="kgtk-input" data-ex-mulai style="width:136px;padding:4px 6px;min-height:32px;"></label>' +
 						'<label class="kgtk-slot" style="font-size:12px;">Selesai <input type="date" class="kgtk-input" data-ex-selesai style="width:136px;padding:4px 6px;min-height:32px;"></label>' +
@@ -4883,7 +4999,7 @@
 				var pelId = parseInt(mainBtn.getAttribute('data-pelatihan-id') || '0', 10);
 				var rawK = mainBtn.getAttribute('data-kelas') || '[]';
 				var kelasArr = [];
-				try { kelasArr = JSON.parse(rawK); } catch (ex) {}
+				try { kelasArr = JSON.parse(rawK); } catch (ex) { }
 				openKelolaKelasModal(pelId, kelasArr, kIdFocus);
 			}
 			return;
@@ -4893,7 +5009,7 @@
 			var pelId2 = parseInt(btn.getAttribute('data-pelatihan-id') || '0', 10);
 			var rawK2 = btn.getAttribute('data-kelas') || '[]';
 			var kelasArr2 = [];
-			try { kelasArr2 = JSON.parse(rawK2); } catch (ex) {}
+			try { kelasArr2 = JSON.parse(rawK2); } catch (ex) { }
 			openKelolaKelasModal(pelId2, kelasArr2, 0);
 			return;
 		}
@@ -5099,142 +5215,17 @@
 		}
 
 		var pelId = container.getAttribute('data-pelatihan') || '0';
-		var activePanFilter = 'all';
-
-		// Live search & filter kelas tabel panitia
 		var panSearch = document.getElementById('kgtk-panitia-pel-search');
 		var panTable = document.getElementById('kgtk-tbl-panitia-pelatihan');
-		var panStatCards = container.querySelectorAll('[data-pan-filter]');
-		var panCheckAll = document.getElementById('kgtk-pan-check-all');
-		var panThCheckAll = document.getElementById('kgtk-pan-th-check-all');
-		var panSelectedBadge = document.getElementById('kgtk-pan-selected-badge');
-		var panBulkTarget = document.getElementById('kgtk-pan-bulk-target');
-		var panBulkApply = document.getElementById('kgtk-pan-bulk-apply');
-
-		function updatePanBulkState() {
-			if (!panTable) { return; }
-			var checks = panTable.querySelectorAll('tbody .kgtk-pan-check');
-			var checkedCount = 0;
-			var visibleCount = 0;
-			var visibleCheckedCount = 0;
-			Array.prototype.forEach.call(checks, function (cb) {
-				var tr = cb.closest('tr');
-				var isVis = tr && tr.style.display !== 'none';
-				if (isVis) {
-					visibleCount++;
-					if (cb.checked) { visibleCheckedCount++; }
-				}
-				if (cb.checked) {
-					checkedCount++;
-					if (tr) { tr.classList.add('is-row-checked'); }
-				} else if (tr) {
-					tr.classList.remove('is-row-checked');
-				}
-			});
-			var allVisChecked = visibleCount > 0 && visibleCheckedCount === visibleCount;
-			if (panCheckAll) { panCheckAll.checked = allVisChecked; }
-			if (panThCheckAll) { panThCheckAll.checked = allVisChecked; }
-			if (panSelectedBadge) {
-				panSelectedBadge.style.display = checkedCount > 0 ? 'inline-block' : 'none';
-				panSelectedBadge.textContent = checkedCount + ' dipilih';
-			}
-			if (panBulkApply) {
-				var hasTarget = panBulkTarget && panBulkTarget.value !== '';
-				panBulkApply.disabled = !(checkedCount > 0 && hasTarget);
-			}
-		}
-
-		function recalcPanitiaStats() {
-			var rows = panTable ? panTable.querySelectorAll('tbody tr[data-id]') : document.querySelectorAll('#kgtk-tbl-peserta tbody tr[data-is-panitia="1"]');
-			var total = rows.length;
-			var unassigned = 0;
-			var byKelas = {};
-			Array.prototype.forEach.call(rows, function (tr) {
-				var kid = parseInt(tr.getAttribute('data-kelas') || '0', 10) || 0;
-				if (kid > 0) {
-					byKelas[kid] = (byKelas[kid] || 0) + 1;
-				} else {
-					unassigned++;
-				}
-			});
-			var statTotal = document.getElementById('kgtk-pan-stat-total');
-			if (statTotal) { statTotal.textContent = String(total); }
-			var statZero = document.getElementById('kgtk-pan-stat-0');
-			if (statZero) { statZero.textContent = String(unassigned); }
-			var cardZero = container ? container.querySelector('[data-pan-filter="0"]') : null;
-			if (cardZero) {
-				cardZero.classList.toggle('is-warn', unassigned > 0);
-			}
-			var kelasStatEls = container ? container.querySelectorAll('[data-pan-stat-kelas]') : [];
-			Array.prototype.forEach.call(kelasStatEls, function (el) {
-				var kId = parseInt(el.getAttribute('data-pan-stat-kelas') || '0', 10) || 0;
-				var cnt = byKelas[kId] || 0;
-				el.innerHTML = cnt + ' <small style="font-size:12px;font-weight:600;color:#64748b;">panitia</small>';
-			});
-
-			// Sinkronkan juga kartu statistik utama di atas halaman (Total Belum Ada Kelas & badge panitia per kartu kelas)
-			var allMainRows = document.querySelectorAll('#kgtk-tbl-peserta tbody tr[data-id]');
-			if (allMainRows.length) {
-				var totalUnassignedAll = 0;
-				var panByKelasMain = {};
-				Array.prototype.forEach.call(allMainRows, function (tr) {
-					var rk = parseInt(tr.getAttribute('data-kelas') || '0', 10) || 0;
-					var isPan = tr.getAttribute('data-is-panitia') === '1' || (tr.getAttribute('data-peran') || '').toLowerCase() === 'panitia';
-					if (rk === 0) {
-						totalUnassignedAll++;
-					} else if (isPan) {
-						panByKelasMain[rk] = (panByKelasMain[rk] || 0) + 1;
-					}
-				});
-				var topZeroCard = document.querySelector('.kgtk-scard[data-filter="0"]');
-				if (topZeroCard) {
-					var num0 = topZeroCard.querySelector('.kgtk-scard-num');
-					if (num0) { num0.textContent = String(totalUnassignedAll); }
-					topZeroCard.classList.toggle('is-warn', totalUnassignedAll > 0);
-					var pill0 = topZeroCard.querySelector('.kgtk-scard-pill');
-					if (totalUnassignedAll > 0 && !pill0) {
-						var sp = document.createElement('span');
-						sp.className = 'kgtk-scard-pill';
-						sp.textContent = 'Perlu Penempatan';
-						topZeroCard.appendChild(sp);
-					} else if (totalUnassignedAll === 0 && pill0) {
-						pill0.remove();
-					}
-				}
-				var headBadge = document.querySelector('.kgtk-kelola-head-badge .kgtk-badge');
-				if (headBadge) {
-					if (totalUnassignedAll > 0) {
-						headBadge.className = 'kgtk-badge is-alert';
-						headBadge.textContent = totalUnassignedAll + ' Belum Masuk Kelas';
-					} else {
-						headBadge.className = 'kgtk-badge is-open';
-						headBadge.textContent = 'Semua Terbagi Kelas';
-					}
-				}
-				var classCards = document.querySelectorAll('.kgtk-scard[data-filter]');
-				Array.prototype.forEach.call(classCards, function (cc) {
-					var fk = parseInt(cc.getAttribute('data-filter') || '0', 10) || 0;
-					if (fk <= 0) { return; }
-					var pCnt = panByKelasMain[fk] || 0;
-					cc.setAttribute('data-panitia', String(pCnt));
-				});
-			}
-		}
 
 		function applyPanitiaFilter() {
 			if (!panTable) { return; }
 			var q = panSearch ? (panSearch.value || '').trim().toLowerCase() : '';
 			var rows = panTable.querySelectorAll('tbody tr[data-search]');
 			var visIdx = 1;
-			if (panFilterSelect && panFilterSelect.value !== activePanFilter) {
-				panFilterSelect.value = activePanFilter;
-			}
 			Array.prototype.forEach.call(rows, function (row) {
 				var s = row.getAttribute('data-search') || '';
-				var rowKelas = row.getAttribute('data-kelas') || '0';
-				var matchQ = (!q || s.indexOf(q) > -1);
-				var matchK = (activePanFilter === 'all' || String(rowKelas) === String(activePanFilter));
-				var match = matchQ && matchK;
+				var match = (!q || s.indexOf(q) > -1);
 				row.style.display = match ? '' : 'none';
 				if (match) {
 					var numCell = row.querySelector('.kgtk-row-num');
@@ -5242,217 +5233,18 @@
 					visIdx++;
 				}
 			});
-			updatePanBulkState();
-		}
-
-		var panFilterSelect = document.getElementById('kgtk-panitia-pel-filter-kelas');
-		if (panFilterSelect) {
-			panFilterSelect.addEventListener('change', function () {
-				activePanFilter = panFilterSelect.value || 'all';
-				applyPanitiaFilter();
-			});
 		}
 
 		if (panSearch && panTable) {
 			panSearch.addEventListener('input', applyPanitiaFilter);
 		}
 
-		// Ikut filter dari kartu kelas di bagian atas halaman saat tab Panitia sedang aktif
-		document.addEventListener('click', function (e) {
-			var scard = e.target.closest('.kgtk-scard[data-filter]');
-			if (!scard || scard.closest('#kgtk-undangan-container')) { return; }
-			if (e.target.closest('[data-atur-deadline-kelas], [data-open-pane], [data-hapus-existing-kelas]')) { return; }
-			activePanFilter = scard.getAttribute('data-filter') || 'all';
-			if (panFilterSelect) { panFilterSelect.value = activePanFilter; }
-			applyPanitiaFilter();
-		});
-
-		Array.prototype.forEach.call(panStatCards, function (card) {
-			card.addEventListener('click', function () {
-				activePanFilter = card.getAttribute('data-pan-filter') || 'all';
-				if (panFilterSelect) { panFilterSelect.value = activePanFilter; }
-				Array.prototype.forEach.call(panStatCards, function (c) {
-					c.classList.toggle('is-active', c === card);
-				});
-				applyPanitiaFilter();
-			});
-		});
-
-		// Penempatan kelas panitia individual (1-klik dropdown di tabel panitia maupun tabel peserta)
-		document.addEventListener('change', function (e) {
-			if (e.target.classList.contains('kgtk-pan-check')) {
-				updatePanBulkState();
-				return;
-			}
-			var sel = e.target.closest('.kgtk-pan-kelas-select');
-			if (!sel) { return; }
-			var panId = parseInt(sel.getAttribute('data-pan-id') || '0', 10);
-			if (!panId) { return; }
-			var kelasId = parseInt(sel.value || '0', 10) || 0;
-			var tr = sel.closest('tr');
-			var prevKelas = tr ? parseInt(tr.getAttribute('data-kelas') || '0', 10) : 0;
-
-			sel.disabled = true;
-			api('admin/peserta/' + panId + '/kelas', 'POST', { kelas_id: kelasId }).then(function () {
-				sel.disabled = false;
-				var allMatchingSelects = document.querySelectorAll('.kgtk-pan-kelas-select[data-pan-id="' + panId + '"]');
-				Array.prototype.forEach.call(allMatchingSelects, function (s) {
-					s.value = String(kelasId);
-					s.classList.toggle('is-assigned', kelasId > 0);
-					s.classList.toggle('is-unassigned', kelasId === 0);
-					s.style.color = kelasId > 0 ? '#1e40af' : '#92400e';
-					s.style.background = kelasId > 0 ? '#eff6ff' : '#fffbeb';
-					s.style.borderColor = kelasId > 0 ? '#bfdbfe' : '#fde68a';
-					var row = s.closest('tr');
-					if (row) {
-						row.setAttribute('data-kelas', String(kelasId));
-						row.classList.toggle('is-row-unassigned', kelasId === 0);
-						try {
-							var dJson = JSON.parse(row.getAttribute('data-json') || '{}');
-							dJson.kelas_id = kelasId;
-							row.setAttribute('data-json', JSON.stringify(dJson));
-						} catch (ignore) {}
-						try {
-							var dBio = JSON.parse(row.getAttribute('data-biodata') || '{}');
-							dBio.kelas_id = kelasId;
-							row.setAttribute('data-biodata', JSON.stringify(dBio));
-						} catch (ignore) {}
-					}
-				});
-
-				window._kgtkKelasDirty = true;
-				recalcPanitiaStats();
-				applyPanitiaFilter();
-				if (typeof filterRows === 'function') {
-					filterRows();
-				}
-				tOk('Penempatan kelas panitia berhasil disimpan.');
-			}).catch(function (err) {
-				sel.disabled = false;
-				sel.value = String(prevKelas);
-				modalAlert({ title: 'Gagal Menempatkan Kelas Panitia', message: err.message || 'Gagal menyimpan kelas panitia.', type: 'danger' });
-			});
-		});
-
-		// Pilih semua panitia & penempatan masal (bulk)
-		function toggleAllVisiblePanitia(checked) {
-			if (!panTable) { return; }
-			var rows = panTable.querySelectorAll('tbody tr[data-id]');
-			Array.prototype.forEach.call(rows, function (tr) {
-				if (tr.style.display === 'none') { return; }
-				var cb = tr.querySelector('.kgtk-pan-check');
-				if (cb) { cb.checked = checked; }
-			});
-			updatePanBulkState();
-		}
-		if (panCheckAll) {
-			panCheckAll.addEventListener('change', function () {
-				toggleAllVisiblePanitia(panCheckAll.checked);
-			});
-		}
-		if (panThCheckAll) {
-			panThCheckAll.addEventListener('change', function () {
-				toggleAllVisiblePanitia(panThCheckAll.checked);
-			});
-		}
-		if (panBulkTarget) {
-			panBulkTarget.addEventListener('change', updatePanBulkState);
-		}
-		if (panBulkApply && panTable) {
-			panBulkApply.addEventListener('click', function () {
-				if (!panBulkTarget || panBulkTarget.value === '') { return; }
-				var targetKelas = parseInt(panBulkTarget.value, 10) || 0;
-				var checkedBoxes = panTable.querySelectorAll('tbody .kgtk-pan-check:checked');
-				var ids = [];
-				Array.prototype.forEach.call(checkedBoxes, function (cb) {
-					var id = parseInt(cb.value, 10);
-					if (id > 0) { ids.push(id); }
-				});
-				if (!ids.length) { return; }
-
-				panBulkApply.disabled = true;
-				var origTxt = panBulkApply.textContent;
-				panBulkApply.textContent = 'Menyimpan...';
-
-				var currentPelId = pelId ||
-					(container && container.getAttribute('data-pelatihan')) ||
-					(document.getElementById('kgtk-tbl-peserta') && document.getElementById('kgtk-tbl-peserta').getAttribute('data-pelatihan')) ||
-					(new URLSearchParams(window.location.search).get('id')) ||
-					'0';
-
-				var endpoint = (parseInt(currentPelId, 10) > 0)
-					? ('admin/pelatihan/' + currentPelId + '/bulk-kelas')
-					: 'admin/peserta/bulk-kelas';
-
-				api(endpoint, 'POST', {
-					peserta_ids: ids,
-					kelas_id: targetKelas,
-					pelatihan_id: parseInt(currentPelId, 10) || 0
-				}).then(function () {
-					panBulkApply.textContent = origTxt;
-					Array.prototype.forEach.call(checkedBoxes, function (cb) {
-						cb.checked = false;
-						var tr = cb.closest('tr');
-						if (!tr) { return; }
-						tr.setAttribute('data-kelas', String(targetKelas));
-						var sel = tr.querySelector('.kgtk-pan-kelas-select');
-						if (sel) {
-							sel.value = String(targetKelas);
-							sel.classList.toggle('is-assigned', targetKelas > 0);
-							sel.classList.toggle('is-unassigned', targetKelas === 0);
-							sel.style.color = targetKelas > 0 ? '#1e40af' : '#92400e';
-							sel.style.background = targetKelas > 0 ? '#eff6ff' : '#fffbeb';
-							sel.style.borderColor = targetKelas > 0 ? '#bfdbfe' : '#fde68a';
-						}
-						try {
-							var dJson = JSON.parse(tr.getAttribute('data-json') || '{}');
-							dJson.kelas_id = targetKelas;
-							tr.setAttribute('data-json', JSON.stringify(dJson));
-						} catch (ignore) {}
-					});
-
-					// Sinkronkan juga baris panitia di tabel utama (#kgtk-tbl-peserta) bila ada
-					ids.forEach(function (id) {
-						var psRow = document.querySelector('#kgtk-tbl-peserta tbody tr[data-id="' + id + '"][data-is-panitia="1"]');
-						if (psRow) {
-							psRow.setAttribute('data-kelas', String(targetKelas));
-							psRow.classList.toggle('is-row-unassigned', targetKelas === 0);
-							var psSel = psRow.querySelector('.kgtk-pan-kelas-select');
-							if (psSel) {
-								psSel.value = String(targetKelas);
-								psSel.classList.toggle('is-assigned', targetKelas > 0);
-								psSel.classList.toggle('is-unassigned', targetKelas === 0);
-								psSel.style.color = targetKelas > 0 ? '#1e40af' : '#92400e';
-								psSel.style.background = targetKelas > 0 ? '#eff6ff' : '#fffbeb';
-								psSel.style.borderColor = targetKelas > 0 ? '#bfdbfe' : '#fde68a';
-							}
-						}
-					});
-
-					window._kgtkKelasDirty = true;
-					if (panBulkTarget) { panBulkTarget.value = ''; }
-					updatePanBulkState();
-					recalcPanitiaStats();
-					applyPanitiaFilter();
-					if (typeof filterRows === 'function') {
-						filterRows();
-					}
-					tOk('Berhasil menempatkan ' + ids.length + ' panitia ke kelas.');
-				}).catch(function (err) {
-					panBulkApply.textContent = origTxt;
-					updatePanBulkState();
-					modalAlert({ title: 'Gagal Penempatan Masal', message: err.message || 'Gagal menyimpan penempatan kelas panitia.', type: 'danger' });
-				});
-			});
-		}
-
-		// Hapus panitia dari pelatihan (berlaku di tabel utama peserta maupun tab panitia)
+		// Hapus panitia dari pelatihan
 		document.addEventListener('click', function (e) {
 			var delBtn = e.target.closest('[data-del-panitia-pelatihan]');
 			if (!delBtn) { return; }
 			var pesertaId = delBtn.getAttribute('data-del-panitia-pelatihan');
 			var nama = delBtn.getAttribute('data-nama') || 'panitia ini';
-			var fromMainTable = !!delBtn.closest('#kgtk-tbl-peserta');
 
 			modalConfirm({
 				title: 'Hapus Panitia',
@@ -5471,33 +5263,21 @@
 					'0';
 
 				api('admin/pelatihan/' + currentPelId + '/panitia/' + pesertaId, 'DELETE').then(function () {
-					// Hapus baris dari tabel peserta utama bila ada
-					var mainRow = document.querySelector('#kgtk-tbl-peserta tbody tr[data-id="' + pesertaId + '"][data-is-panitia="1"]');
-					if (mainRow && mainRow.parentNode) {
-						mainRow.parentNode.removeChild(mainRow);
-					}
-					// Hapus baris dari tabel panitia bila ada
 					var panRow = panTable ? panTable.querySelector('tbody tr[data-id="' + pesertaId + '"]') : null;
 					if (panRow && panRow.parentNode) {
 						panRow.parentNode.removeChild(panRow);
 					}
 
-					// Perbarui badge jumlah panitia di tab & subtab
-					var remainingPanRows = panTable ? panTable.querySelectorAll('tbody tr[data-id]').length : document.querySelectorAll('#kgtk-tbl-peserta tbody tr[data-is-panitia="1"]').length;
+					var remainingPanRows = panTable ? panTable.querySelectorAll('tbody tr[data-id]').length : 0;
 					var subBadge = document.getElementById('kgtk-badge-sub-panitia');
 					if (subBadge) { subBadge.textContent = String(remainingPanRows); }
 					var tabPanSmall = document.querySelector('.kgtk-tab[data-tab="panitia"] small');
 					if (tabPanSmall) { tabPanSmall.textContent = String(remainingPanRows); }
 
-					window._kgtkKelasDirty = true;
-					recalcPanitiaStats();
 					applyPanitiaFilter();
-					if (typeof filterRows === 'function') {
-						filterRows();
-					}
 					tOk('Panitia "' + nama + '" berhasil dihapus.');
 
-					if (!fromMainTable && remainingPanRows === 0) {
+					if (remainingPanRows === 0) {
 						window.location.hash = 'panitia';
 						window.location.reload();
 					}
@@ -5654,7 +5434,7 @@
 						try {
 							var parsed = JSON.parse(raw);
 							payloadItems.push(parsed);
-						} catch (ex) {}
+						} catch (ex) { }
 					});
 				} else {
 					var namaM = (document.getElementById('kgtk-pan-m-nama') ? document.getElementById('kgtk-pan-m-nama').value : '').trim();
@@ -5752,7 +5532,6 @@
 					'kgtk-edit-pan-gelar-depan': data.gelar_depan || '',
 					'kgtk-edit-pan-gelar-belakang': data.gelar_belakang || '',
 					'kgtk-edit-pan-jabatan': data.jabatan || data.jenis_gtk || 'Panitia Pelaksana',
-					'kgtk-edit-pan-kelas-id': String(data.kelas_id || 0),
 					'kgtk-edit-pan-nik': (data.nik && data.nik.indexOf('99') !== 0) ? data.nik : '',
 					'kgtk-edit-pan-nip': data.nip || '',
 					'kgtk-edit-pan-pangkat': data.pangkat_golongan || '',
@@ -5812,7 +5591,7 @@
 			if (!tr) { return; }
 			var raw = tr.getAttribute('data-json') || tr.getAttribute('data-biodata');
 			var d = {};
-			try { d = JSON.parse(raw); } catch (ex) {}
+			try { d = JSON.parse(raw); } catch (ex) { }
 			openEditPanModal(d);
 		});
 
@@ -5828,7 +5607,6 @@
 				var gelarDepan = (f.gelar_depan ? f.gelar_depan.value : '').trim();
 				var gelarBelakang = (f.gelar_belakang ? f.gelar_belakang.value : '').trim();
 				var jabatan = (f.jabatan ? f.jabatan.value : '').trim();
-				var kelasId = parseInt(f.kelas_id ? f.kelas_id.value : '0', 10) || 0;
 				var nik = (f.nik ? f.nik.value : '').trim();
 				var nip = (f.nip ? f.nip.value : '').trim();
 				var pangkatGol = (f.pangkat_golongan ? f.pangkat_golongan.value : '').trim();
@@ -5883,7 +5661,7 @@
 					gelar_depan: gelarDepan,
 					gelar_belakang: gelarBelakang,
 					jabatan: jabatan,
-					kelas_id: kelasId,
+					kelas_id: 0,
 					nik: nik,
 					nip: nip,
 					pangkat_golongan: pangkatGol,
@@ -5919,8 +5697,13 @@
 
 					var tr = container ? container.querySelector('tbody tr[data-id="' + pesertaId + '"]') : null;
 					if (tr) {
-						var namaEl = tr.querySelector('.kgtk-guru-nama');
-						if (namaEl) { namaEl.textContent = namaTampil; }
+						var prevBio = {};
+						try {
+							prevBio = JSON.parse(tr.getAttribute('data-biodata') || tr.getAttribute('data-json') || '{}');
+						} catch (ignore) { }
+
+						var namaLink = tr.querySelector('.kgtk-link-biodata') || tr.querySelector('.kgtk-guru-nama');
+						if (namaLink) { namaLink.textContent = namaTampil; }
 						var badgeEl = tr.querySelector('.kgtk-badge');
 						if (badgeEl) { badgeEl.textContent = '💼 ' + (item.jabatan || 'Panitia Pelaksana'); }
 						var sekEl = tr.querySelector('.kgtk-sekolah-nama');
@@ -5965,22 +5748,20 @@
 							}
 						}
 
-						var selKelas = tr.querySelector('.kgtk-pan-kelas-select');
-						if (selKelas) {
-							selKelas.value = String(item.kelas_id || kelasId);
-							tr.setAttribute('data-kelas', String(item.kelas_id || kelasId));
-						}
-
 						var sText = (namaTampil + ' ' + (item.nik || '') + ' ' + (item.nip || '') + ' ' + (item.jabatan || '') + ' ' + (item.sekolah || item.instansi || '') + ' ' + (item.hp || '')).toLowerCase();
 						tr.setAttribute('data-search', sText);
 
 						var mergedJson = {
 							id: pesertaId,
-							kelas_id: item.kelas_id || kelasId,
+							kelas_id: 0,
+							kelas_label: '-',
 							nama: item.nama,
+							nama_lengkap: namaTampil,
 							gelar_depan: item.gelar_depan || '',
 							gelar_belakang: item.gelar_belakang || '',
+							peran: 'Panitia',
 							jabatan: item.jabatan || 'Panitia Pelaksana',
+							jenis_gtk: item.jabatan || 'Panitia Pelaksana',
 							nik: item.nik || '',
 							nip: item.nip || '',
 							nuptk: item.nuptk || '',
@@ -5995,53 +5776,25 @@
 							jenis_kelamin: item.jenis_kelamin || '',
 							agama: item.agama || '',
 							alamat: item.alamat || '',
+							pengalaman_jabatan: prevBio.pengalaman_jabatan || '-',
+							simpkb: prevBio.simpkb || '',
 							hp: item.hp || '',
 							email: item.email || '',
+							email_belajar: '',
 							bank: item.bank || '',
 							rekening: item.rekening || '',
-							npwp: item.npwp || ''
+							npwp: item.npwp || '',
+							created_at: prevBio.created_at || item.created_at || '-',
+							pelatihan: prevBio.pelatihan || '',
+							pelatihan_kode: prevBio.pelatihan_kode || '',
+							pelatihan_tgl: prevBio.pelatihan_tgl || '',
+							pelatihan_lok: prevBio.pelatihan_lok || '',
+							pelatihan_kabkota: prevBio.pelatihan_kabkota || '',
+							pdf_url: prevBio.pdf_url || ''
 						};
-						tr.setAttribute('data-json', JSON.stringify(mergedJson));
-					}
-
-					var absTr = document.querySelector('tr[data-id="' + pesertaId + '"][data-is-panitia="1"]');
-					if (absTr) {
-						var mJson = {
-							id: pesertaId,
-							kelas_id: item.kelas_id || kelasId,
-							nama: item.nama,
-							gelar_depan: item.gelar_depan || '',
-							gelar_belakang: item.gelar_belakang || '',
-							jabatan: item.jabatan || 'Panitia Pelaksana',
-							nik: item.nik || '',
-							nip: item.nip || '',
-							nuptk: item.nuptk || '',
-							instansi: item.sekolah || item.instansi || '',
-							sekolah: item.sekolah || item.instansi || '',
-							alamat_instansi: item.alamat_instansi || '',
-							kabkota: item.kabkota || '',
-							pangkat_golongan: item.pangkat_golongan || '',
-							pendidikan: item.pendidikan || '',
-							tempat_lahir: item.tempat_lahir || '',
-							tanggal_lahir: item.tanggal_lahir || '',
-							jenis_kelamin: item.jenis_kelamin || '',
-							agama: item.agama || '',
-							alamat: item.alamat || '',
-							hp: item.hp || '',
-							email: item.email || '',
-							bank: item.bank || '',
-							rekening: item.rekening || '',
-							npwp: item.npwp || ''
-						};
-						absTr.setAttribute('data-json', JSON.stringify(mJson));
-						absTr.setAttribute('data-biodata', JSON.stringify(mJson));
-						absTr.setAttribute('data-kelas', String(item.kelas_id || kelasId));
-						var absNama = absTr.querySelector('.kgtk-link-biodata');
-						if (absNama) { absNama.textContent = namaTampil; }
-						var absBadge = absTr.querySelector('.kgtk-badge');
-						if (absBadge) { absBadge.textContent = '👤 Panitia (' + (item.jabatan || 'Pelaksana') + ')'; }
-						var absSelKelas = absTr.querySelector('.kgtk-pan-kelas-select');
-						if (absSelKelas) { absSelKelas.value = String(item.kelas_id || kelasId); }
+						var mergedStr = JSON.stringify(mergedJson);
+						tr.setAttribute('data-json', mergedStr);
+						tr.setAttribute('data-biodata', mergedStr);
 					}
 
 					tOk('Biodata panitia ' + namaTampil + ' berhasil diperbarui.');
@@ -6083,7 +5836,7 @@
 				if (saved !== null && saved !== undefined && saved !== '') {
 					itemInput.value = saved;
 				}
-			} catch (eStorageLoad) {}
+			} catch (eStorageLoad) { }
 		}
 
 		function updateTandaTerima() {
@@ -6139,7 +5892,7 @@
 			if (window.localStorage) {
 				try {
 					window.localStorage.setItem(storageKey, val);
-				} catch (eStorageSave) {}
+				} catch (eStorageSave) { }
 			}
 		}
 

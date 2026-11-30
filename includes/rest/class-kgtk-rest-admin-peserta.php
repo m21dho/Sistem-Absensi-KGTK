@@ -96,6 +96,9 @@ class KGTK_REST_Admin_Peserta extends KGTK_REST_Base {
 		if ( ! $peserta ) {
 			return self::err( 'tidak_ada', 'Peserta tidak ditemukan.', 404 );
 		}
+		if ( 'Panitia' === (string) $peserta->peran ) {
+			return self::err( 'panitia_tanpa_kelas', 'Panitia berlaku pada tingkat pelatihan dan tidak ditempatkan ke kelas.', 422 );
+		}
 
 		$in       = self::params( $req );
 		$kelas_id = isset( $in['kelas_id'] ) ? absint( $in['kelas_id'] ) : 0;
@@ -166,7 +169,7 @@ class KGTK_REST_Admin_Peserta extends KGTK_REST_Base {
 
 		$placeholders = implode( ',', array_fill( 0, count( $peserta_ids ), '%d' ) );
 		$query = $wpdb->prepare(
-			"UPDATE {$tp} SET kelas_id = %d WHERE pelatihan_id = %d AND id IN ({$placeholders})",
+			"UPDATE {$tp} SET kelas_id = %d WHERE pelatihan_id = %d AND peran != 'Panitia' AND id IN ({$placeholders})",
 			array_merge( array( $kelas_id, $pelatihan_id ), $peserta_ids )
 		);
 
@@ -205,8 +208,12 @@ class KGTK_REST_Admin_Peserta extends KGTK_REST_Base {
 				$update['jenis_gtk'] = 'Guru';
 			}
 		}
+		$update_peserta = $update;
+		if ( 'Panitia' === $peran ) {
+			$update_peserta['kelas_id'] = 0;
+		}
 
-		$wpdb->update( $tp, $update, array( 'id' => $id ) );
+		$wpdb->update( $tp, $update_peserta, array( 'id' => $id ) );
 
 		// Sinkronkan ke master data kgtk_guru
 		$tg = KGTK_DB::table( 'guru' );
@@ -241,8 +248,9 @@ class KGTK_REST_Admin_Peserta extends KGTK_REST_Base {
 		$tp           = KGTK_DB::table( 'peserta' );
 		$placeholders = implode( ',', array_fill( 0, count( $peserta_ids ), '%d' ) );
 
-		$query = $wpdb->prepare(
-			"UPDATE {$tp} SET peran = %s WHERE pelatihan_id = %d AND id IN ({$placeholders})",
+		$set_sql = ( 'Panitia' === $peran ) ? 'peran = %s, kelas_id = 0' : 'peran = %s';
+		$query   = $wpdb->prepare(
+			"UPDATE {$tp} SET {$set_sql} WHERE pelatihan_id = %d AND id IN ({$placeholders})",
 			array_merge( array( $peran, $pelatihan_id ), $peserta_ids )
 		);
 		$updated = $wpdb->query( $query );

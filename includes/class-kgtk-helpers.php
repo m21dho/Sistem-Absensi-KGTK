@@ -67,7 +67,7 @@ class KGTK_Helpers {
 	const JABATAN_PANITIA = array( 'Penanggung Jawab', 'Ketua Panitia', 'Sekretaris', 'Bendahara', 'Panitia Pelaksana', 'Koordinator Teknis', 'Seksi Acara', 'Seksi Konsumsi', 'Seksi Perlengkapan', 'Seksi Dokumentasi', 'Seksi Akomodasi', 'Anggota Panitia' );
 	const JENIS_GTK = array( 'Guru', 'Kepala Sekolah', 'Kepala Sekolah Mentor', 'Pengawas Sekolah', 'Tenaga Administrasi Sekolah', 'Tenaga Didik', 'Dinas Pendidikan', 'Lainnya' );
 	const JABATAN = array( 'Guru', 'Kepala Sekolah', 'Kepala Sekolah Mentor', 'Pengawas Sekolah', 'Tenaga Administrasi Sekolah', 'Tenaga Didik', 'Dinas Pendidikan', 'Lainnya' );
-	const PENDIDIKAN = array( 'SMA/SMK Sederajat', 'D1', 'D2', 'D3', 'D4 / S1', 'S2', 'S3' );
+	const PENDIDIKAN = array( 'SD', 'SMP', 'SMA/SMK Sederajat', 'D1', 'D2', 'D3', 'D4', 'S1', 'S2', 'S3' );
 	const JENIS_KELAMIN = array( 'Laki-laki', 'Perempuan' );
 	const AGAMA = array( 'Islam', 'Kristen Protestan', 'Kristen Katolik', 'Katolik', 'Hindu', 'Buddha', 'Khonghucu' );
 	const PANGKAT_GOLONGAN = array(
@@ -536,6 +536,42 @@ class KGTK_Helpers {
 			global $wpdb;
 			$t     = KGTK_DB::table( 'sekolah' );
 			$cache = array_map( 'strval', (array) $wpdb->get_col( "SELECT DISTINCT kabkota FROM {$t} ORDER BY kabkota" ) );
+			$rank  = function ( $raw ) {
+				$s = strtolower( trim( (string) $raw ) );
+				if ( false !== strpos( $s, 'tanjungpinang' ) || false !== strpos( $s, 'tanjung pinang' ) ) {
+					return 0;
+				}
+				if ( false !== strpos( $s, 'batam' ) ) {
+					return 1;
+				}
+				if ( false !== strpos( $s, 'bintan' ) ) {
+					return 2;
+				}
+				if ( false !== strpos( $s, 'karimun' ) ) {
+					return 3;
+				}
+				if ( false !== strpos( $s, 'lingga' ) ) {
+					return 4;
+				}
+				if ( false !== strpos( $s, 'anambas' ) ) {
+					return 5;
+				}
+				if ( false !== strpos( $s, 'natuna' ) ) {
+					return 6;
+				}
+				return 99;
+			};
+			usort(
+				$cache,
+				function ( $a, $b ) use ( $rank ) {
+					$ra = $rank( $a );
+					$rb = $rank( $b );
+					if ( $ra !== $rb ) {
+						return $ra - $rb;
+					}
+					return strcasecmp( $a, $b );
+				}
+			);
 		}
 		return $cache;
 	}
@@ -920,8 +956,8 @@ class KGTK_Helpers {
 
 	/**
 	 * Kelompok lembar absen satu kelas: "Peserta" selalu ada dan paling depan (bisa kosong,
-	 * barisnya sebanyak slot); jika $all_roles = true maka seluruh peran utama (Panitia, Pengajar,
-	 * Fasilitator, Narasumber, Pemateri) selalu ditampilkan di tab absen kelas.
+	 * barisnya sebanyak slot); jika $all_roles = true maka seluruh peran tim kelas (Pengajar,
+	 * Fasilitator, Narasumber, Pemateri) selalu ditampilkan di tab absen kelas (tanpa Panitia).
 	 */
 	public static function kelompok_absen( $peserta, $all_roles = false ) {
 		$g   = self::group_peran( $peserta );
@@ -929,7 +965,7 @@ class KGTK_Helpers {
 		unset( $g[ self::PERAN_SLOT ] );
 		if ( $all_roles ) {
 			$default_roles = array_merge(
-				array( 'Panitia', 'Pengajar', 'Fasilitator', 'Narasumber', 'Pemateri' ),
+				array( 'Pengajar', 'Fasilitator', 'Narasumber', 'Pemateri' ),
 				self::custom_peran_list()
 			);
 			foreach ( $default_roles as $dr ) {
@@ -960,25 +996,15 @@ class KGTK_Helpers {
 			}
 			$kelompok = self::kelompok_absen( $k->peserta );
 
-			// Jika peran spesifik difilter, pastikan peran tersebut ada di kelompok lembar kelas ini
-			// (meskipun belum ada peserta yang terdaftar, buatkan 1 lembar kosong agar bisa dicetak)
-			if ( $is_filtered ) {
-				$found = false;
-				foreach ( $kelompok as $p_key => $list ) {
-					if ( strtolower( (string) $p_key ) === strtolower( $peran_filter ) ) {
-						$found = true;
-						break;
-					}
-				}
-				if ( ! $found ) {
-					$label_peran = ucwords( strtolower( $peran_filter ) );
-					$kelompok[ $label_peran ] = array();
-				}
-			}
-
 			foreach ( $kelompok as $peran => $list ) {
-				if ( $is_filtered && strtolower( (string) $peran ) !== strtolower( $peran_filter ) ) {
-					continue;
+				if ( $is_filtered ) {
+					if ( strtolower( (string) $peran ) !== strtolower( $peran_filter ) ) {
+						continue;
+					}
+					// Hanya sertakan kelas yang benar-benar terisi oleh peran yang difilter.
+					if ( empty( $list ) ) {
+						continue;
+					}
 				}
 
 				$jumlah_baris = self::baris_lembar( (string) $peran, $list, $k );
@@ -1003,22 +1029,50 @@ class KGTK_Helpers {
 			);
 		}
 
-		if ( (int) $kelas_id <= 0 && ( ! empty( $panitia_rows ) || ( $is_filtered && 'panitia' === strtolower( $peran_filter ) ) ) ) {
-			if ( ! $is_filtered || 'panitia' === strtolower( $peran_filter ) ) {
-				$dummy_k = (object) array(
+		if ( (int) $kelas_id <= 0 && ! empty( $panitia_rows ) && ( ! $is_filtered || 'panitia' === strtolower( $peran_filter ) ) ) {
+			$dummy_k = (object) array(
+				'id'    => 0,
+				'nama'  => 'Panitia Pelaksana',
+				'label' => 'Panitia Pelaksana',
+				'slot'  => 0,
+			);
+			$sheets[] = array(
+				'kelas'        => $dummy_k,
+				'peran'        => 'Panitia',
+				'rows'         => $panitia_rows,
+				'jumlah'       => max( 1, count( (array) $panitia_rows ) ),
+				'tampil_kelas' => false,
+			);
+		}
+
+		// Fallback aman: bila tidak ada satu pun kelas yang terisi peran tersebut, buat tepat 1 lembar kosong
+		// agar Dompdf/PhpSpreadsheet tetap menghasilkan dokumen tanpa menggandakan seluruh kelas yang kosong.
+		if ( empty( $sheets ) ) {
+			$label_peran = $is_filtered ? ucwords( strtolower( $peran_filter ) ) : self::PERAN_SLOT;
+			$fallback_k  = null;
+			if ( (int) $kelas_id > 0 && ! empty( $data['kelas'] ) ) {
+				foreach ( $data['kelas'] as $k ) {
+					if ( (int) $k->id === (int) $kelas_id ) {
+						$fallback_k = $k;
+						break;
+					}
+				}
+			}
+			if ( ! $fallback_k ) {
+				$fallback_k = (object) array(
 					'id'    => 0,
-					'nama'  => 'Panitia Pelaksana',
-					'label' => 'Panitia Pelaksana',
+					'nama'  => $label_peran,
+					'label' => $label_peran,
 					'slot'  => 0,
 				);
-				$sheets[] = array(
-					'kelas'        => $dummy_k,
-					'peran'        => 'Panitia',
-					'rows'         => $panitia_rows,
-					'jumlah'       => max( 1, count( (array) $panitia_rows ) ),
-					'tampil_kelas' => false,
-				);
 			}
+			$sheets[] = array(
+				'kelas'        => $fallback_k,
+				'peran'        => $label_peran,
+				'rows'         => array(),
+				'jumlah'       => 1,
+				'tampil_kelas' => ( (int) $kelas_id > 0 && count( $data['kelas'] ) > 1 ),
+			);
 		}
 
 		return $sheets;
@@ -1034,7 +1088,7 @@ class KGTK_Helpers {
 		$kelas = self::kelas_stats( $pelatihan_id );
 		$p     = KGTK_DB::table( 'peserta' );
 		$rows  = $wpdb->get_results(
-			$wpdb->prepare( "SELECT id, kelas_id, nik, nip, nama, gelar_depan, gelar_belakang, sekolah, kabkota, jenis_gtk AS jabatan, hp, email, bank, rekening, npwp, peran, created_at FROM {$p} WHERE pelatihan_id = %d AND (peran != 'Panitia' OR kelas_id > 0) ORDER BY id ASC", $pelatihan_id )
+			$wpdb->prepare( "SELECT id, kelas_id, nik, nip, nama, gelar_depan, gelar_belakang, sekolah, kabkota, jenis_gtk AS jabatan, hp, email, bank, rekening, npwp, peran, created_at FROM {$p} WHERE pelatihan_id = %d AND peran != 'Panitia' ORDER BY id ASC", $pelatihan_id )
 		);
 		$by = array();
 		foreach ( (array) $rows as $r ) {
@@ -1137,7 +1191,7 @@ class KGTK_Helpers {
 		$html  = '<div class="kgtk-kop-wrap" style="width:100%;text-align:center;margin:8px auto 6px;">';
 		$html .= '<table class="kgtk-kop-tbl" align="center" style="margin:0 auto;border-collapse:collapse;border:0;width:auto;">';
 		$html .= '<tr>';
-		$html .= '<td style="vertical-align:middle;padding:0 10px 0 0;border:0;text-align:right;">';
+		$html .= '<td class="kgtk-kop-left" style="vertical-align:middle;padding:0 10px 0 0;border:0;text-align:right;">';
 		if ( $logo_src ) {
 			$html .= '<img src="' . esc_attr( $logo_src ) . '" height="78" style="height:78px;width:auto;display:inline-block;vertical-align:middle;" alt="Kemendikdasmen" />';
 		}
@@ -1145,7 +1199,7 @@ class KGTK_Helpers {
 		$html .= '<td class="kgtk-kop-line" style="width:1.5px;min-width:1.5px;max-width:1.5px;background-color:#0083C4;padding:0;border:0;vertical-align:middle;-webkit-print-color-adjust:exact;print-color-adjust:exact;">';
 		$html .= '<div style="width:1.5px;height:62px;background-color:#0083C4;font-size:1px;line-height:1px;-webkit-print-color-adjust:exact;print-color-adjust:exact;">&nbsp;</div>';
 		$html .= '</td>';
-		$html .= '<td style="vertical-align:middle;padding:0 0 0 10px;border:0;text-align:left;">';
+		$html .= '<td class="kgtk-kop-right" style="vertical-align:middle;padding:0 0 0 10px;border:0;text-align:left;">';
 		if ( $header_src ) {
 			$html .= '<img src="' . esc_attr( $header_src ) . '" height="78" style="height:78px;width:auto;display:inline-block;vertical-align:middle;" alt="Kementerian Pendidikan Dasar dan Menengah" />';
 		}

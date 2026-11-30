@@ -18,6 +18,8 @@ class KGTK_Sekolah_Admin {
 	public static function init() {
 		add_action( 'admin_post_kgtk_sekolah_upload', array( __CLASS__, 'handle_upload' ) );
 		add_action( 'admin_post_kgtk_sekolah_import', array( __CLASS__, 'handle_import' ) );
+		add_action( 'admin_post_kgtk_sekolah_edit_mandiri', array( __CLASS__, 'handle_edit_mandiri' ) );
+		add_action( 'admin_post_kgtk_sekolah_hapus_mandiri', array( __CLASS__, 'handle_hapus_mandiri' ) );
 		add_action( 'admin_post_kgtk_rekap_export', array( __CLASS__, 'handle_export' ) );
 		add_action( 'admin_post_kgtk_rekap_guru_export', array( __CLASS__, 'handle_export_guru' ) );
 	}
@@ -242,6 +244,34 @@ class KGTK_Sekolah_Admin {
 		foreach ( (array) $rows as $r ) {
 			$tot += (int) $r->jumlah;
 		}
+		if ( $rows ) {
+			$order = array_flip( KGTK_Helpers::kabkota_list() );
+			usort(
+				$rows,
+				function ( $a, $b ) use ( $order ) {
+					$oa = isset( $order[ $a->kabkota ] ) ? $order[ $a->kabkota ] : 999;
+					$ob = isset( $order[ $b->kabkota ] ) ? $order[ $b->kabkota ] : 999;
+					if ( $oa !== $ob ) {
+						return $oa - $ob;
+					}
+					return strcasecmp( $a->kabkota, $b->kabkota );
+				}
+			);
+		}
+
+		$tp           = KGTK_DB::table( 'peserta' );
+		$tg           = KGTK_DB::table( 'guru' );
+		$mandiri_rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT s.id, s.kabkota, s.nama,
+					(SELECT COUNT(*) FROM {$tg} g WHERE g.sekolah_id = s.id) AS jml_guru,
+					(SELECT COUNT(*) FROM {$tp} p WHERE p.sekolah_id = s.id) AS jml_peserta
+				 FROM {$t} s
+				 WHERE s.jenjang = %s
+				 ORDER BY s.id DESC",
+				'Input Peserta'
+			)
+		);
 
 		KGTK_Admin::head( 'Data Sekolah', 'Daftar sekolah untuk pilihan kabupaten/kota dan sekolah di form pendaftaran.' );
 		KGTK_Admin::notice_libs();
@@ -253,17 +283,63 @@ class KGTK_Sekolah_Admin {
 		if ( isset( $_GET['err'] ) ) {
 			echo '<div class="kgtk-alert">' . esc_html( self::pesan_error( sanitize_key( wp_unslash( $_GET['err'] ) ) ) ) . '</div>';
 		}
+		if ( isset( $_GET['mandiri_msg'] ) ) {
+			$m_code = sanitize_key( wp_unslash( $_GET['mandiri_msg'] ) );
+			if ( 'updated' === $m_code ) {
+				echo '<div class="kgtk-ok">Nama instansi tambahan berhasil diperbarui dan disinkronkan ke data peserta.</div>';
+			} elseif ( 'merged' === $m_code ) {
+				echo '<div class="kgtk-ok">Instansi tambahan berhasil digabungkan ke data instansi yang sudah terdaftar (duplikat dibersihkan).</div>';
+			} elseif ( 'deleted' === $m_code ) {
+				echo '<div class="kgtk-ok">Instansi tambahan berhasil dihapus dari daftar pencarian.</div>';
+			} elseif ( 'invalid' === $m_code ) {
+				echo '<div class="kgtk-alert">Nama instansi tidak valid (minimal 2 karakter, maksimal 200 karakter).</div>';
+			}
+		}
 		// phpcs:enable
 
 		echo '<section class="kgtk-card kgtk-form"><h2 class="kgtk-h2">Sekolah tersimpan: ' . (int) $tot . '</h2>';
 		if ( $rows ) {
 			echo '<div class="kgtk-scroll"><table class="kgtk-table kgtk-table--ringkas"><thead><tr><th>Kabupaten/Kota</th><th class="c-no">Sekolah</th></tr></thead><tbody>';
 			foreach ( $rows as $r ) {
-				echo '<tr><td>' . esc_html( $r->kabkota ) . '</td><td class="c-no">' . (int) $r->jumlah . '</td></tr>';
+				echo '<tr><td>' . esc_html( KGTK_Helpers::format_kabkota_label( $r->kabkota ) ) . '</td><td class="c-no">' . (int) $r->jumlah . '</td></tr>';
 			}
 			echo '</tbody></table></div>';
 		} else {
 			echo '<p class="kgtk-muted">Belum ada data. Selama kosong, form pendaftaran tetap memakai isian bebas untuk asal sekolah. Unggah berkas Excel di bawah untuk mengaktifkan pilihan kabupaten/kota dan sekolah.</p>';
+		}
+		echo '</section>';
+
+		echo '<section class="kgtk-card kgtk-form" style="margin-top:16px"><h2 class="kgtk-h2">Instansi Tambahan Peserta (Audit Admin)</h2>';
+		echo '<p class="kgtk-muted">Daftar instansi yang otomatis tersimpan saat peserta mengetik nama sekolah/instansi secara manual karena belum ada di daftar. Anda dapat merapikan penulisan (typo), menggabungkan ke nama instansi resmi yang sudah ada, atau menghapus entri yang tidak valid.</p>';
+		if ( $mandiri_rows ) {
+			echo '<div class="kgtk-scroll"><table class="kgtk-table"><thead><tr><th>Kabupaten/Kota</th><th>Nama Instansi</th><th class="c-no">Terhubung</th><th style="width:210px">Aksi</th></tr></thead><tbody>';
+			foreach ( $mandiri_rows as $mr ) {
+				$jml_terhubung = max( (int) $mr->jml_guru, (int) $mr->jml_peserta );
+				echo '<tr>';
+				echo '<td>' . esc_html( KGTK_Helpers::format_kabkota_label( $mr->kabkota ) ) . '</td>';
+				echo '<td>';
+				echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="display:flex;gap:8px;align-items:center;margin:0">';
+				echo '<input type="hidden" name="action" value="kgtk_sekolah_edit_mandiri">';
+				echo '<input type="hidden" name="id" value="' . (int) $mr->id . '">';
+				wp_nonce_field( 'kgtk_sekolah_mandiri' );
+				echo '<input type="text" class="kgtk-input" name="nama" value="' . esc_attr( $mr->nama ) . '" maxlength="200" required style="min-width:220px">';
+				echo '<button type="submit" class="kgtk-btn">Simpan</button>';
+				echo '</form>';
+				echo '</td>';
+				echo '<td class="c-no">' . $jml_terhubung . ' orang</td>';
+				echo '<td>';
+				echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" onsubmit="return confirm(\'Hapus instansi ini dari daftar dropdown pencarian? Data nama instansi pada biodata peserta tetap aman.\');" style="margin:0">';
+				echo '<input type="hidden" name="action" value="kgtk_sekolah_hapus_mandiri">';
+				echo '<input type="hidden" name="id" value="' . (int) $mr->id . '">';
+				wp_nonce_field( 'kgtk_sekolah_mandiri' );
+				echo '<button type="submit" class="kgtk-btn kgtk-btn--ghost" style="color:#b91c1c;border-color:#fecaca">Hapus</button>';
+				echo '</form>';
+				echo '</td>';
+				echo '</tr>';
+			}
+			echo '</tbody></table></div>';
+		} else {
+			echo '<p class="kgtk-muted">Belum ada instansi tambahan yang diinput manual oleh peserta.</p>';
 		}
 		echo '</section>';
 
@@ -274,6 +350,76 @@ class KGTK_Sekolah_Admin {
 		wp_nonce_field( 'kgtk_sekolah_upload' );
 		echo '<label class="kgtk-field"><span>Berkas (.xlsx, .xls, .csv, maksimal 10 MB)</span><input type="file" class="kgtk-input" name="berkas" accept=".xlsx,.xls,.csv" required></label>';
 		echo '<div class="kgtk-form-actions"><button type="submit" class="kgtk-btn">Unggah dan lanjut</button></div></form></section>';
+	}
+
+	/**
+	 * Mengubah nama instansi input peserta (audit typo) atau menggabungkan otomatis jika namanya disamakan dengan entri yang sudah ada.
+	 */
+	public static function handle_edit_mandiri() {
+		self::cek_akses();
+		check_admin_referer( 'kgtk_sekolah_mandiri' );
+
+		$id   = isset( $_POST['id'] ) ? absint( $_POST['id'] ) : 0;
+		$nama = isset( $_POST['nama'] ) ? self::teks( wp_unslash( (string) $_POST['nama'] ) ) : '';
+		$len  = function_exists( 'mb_strlen' ) ? mb_strlen( $nama, 'UTF-8' ) : strlen( $nama );
+
+		if ( ! $id || $len < 2 || $len > 200 ) {
+			self::kembali( 'kgtk-sekolah', array( 'mandiri_msg' => 'invalid' ) );
+		}
+
+		global $wpdb;
+		$t   = KGTK_DB::table( 'sekolah' );
+		$tp  = KGTK_DB::table( 'peserta' );
+		$tg  = KGTK_DB::table( 'guru' );
+		$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$t} WHERE id = %d AND jenjang = %s", $id, 'Input Peserta' ) );
+		if ( ! $row ) {
+			self::kembali( 'kgtk-sekolah', array() );
+		}
+
+		$target = $wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT id, nama FROM {$t} WHERE kabkota = %s AND LOWER(TRIM(nama)) = LOWER(%s) AND id != %d LIMIT 1",
+				$row->kabkota,
+				$nama,
+				$id
+			)
+		);
+		if ( $target ) {
+			$wpdb->update( $tp, array( 'sekolah_id' => (int) $target->id, 'sekolah' => $target->nama ), array( 'sekolah_id' => $id ), array( '%d', '%s' ), array( '%d' ) );
+			$wpdb->update( $tg, array( 'sekolah_id' => (int) $target->id, 'sekolah' => $target->nama ), array( 'sekolah_id' => $id ), array( '%d', '%s' ), array( '%d' ) );
+			$wpdb->delete( $t, array( 'id' => $id ), array( '%d' ) );
+			self::kembali( 'kgtk-sekolah', array( 'mandiri_msg' => 'merged' ) );
+		}
+
+		$wpdb->update( $t, array( 'nama' => $nama ), array( 'id' => $id ), array( '%s' ), array( '%d' ) );
+		$wpdb->update( $tp, array( 'sekolah' => $nama ), array( 'sekolah_id' => $id ), array( '%s' ), array( '%d' ) );
+		$wpdb->update( $tg, array( 'sekolah' => $nama ), array( 'sekolah_id' => $id ), array( '%s' ), array( '%d' ) );
+
+		self::kembali( 'kgtk-sekolah', array( 'mandiri_msg' => 'updated' ) );
+	}
+
+	/**
+	 * Menghapus instansi tambahan peserta dari daftar pencarian sambil menjaga teks nama sekolah peserta tetap utuh.
+	 */
+	public static function handle_hapus_mandiri() {
+		self::cek_akses();
+		check_admin_referer( 'kgtk_sekolah_mandiri' );
+
+		$id = isset( $_POST['id'] ) ? absint( $_POST['id'] ) : 0;
+		if ( $id ) {
+			global $wpdb;
+			$t   = KGTK_DB::table( 'sekolah' );
+			$tp  = KGTK_DB::table( 'peserta' );
+			$tg  = KGTK_DB::table( 'guru' );
+			$del = $wpdb->delete( $t, array( 'id' => $id, 'jenjang' => 'Input Peserta' ), array( '%d', '%s' ) );
+			if ( $del ) {
+				$wpdb->update( $tp, array( 'sekolah_id' => 0 ), array( 'sekolah_id' => $id ), array( '%d' ), array( '%d' ) );
+				$wpdb->update( $tg, array( 'sekolah_id' => 0 ), array( 'sekolah_id' => $id ), array( '%d' ), array( '%d' ) );
+				self::kembali( 'kgtk-sekolah', array( 'mandiri_msg' => 'deleted' ) );
+			}
+		}
+
+		self::kembali( 'kgtk-sekolah', array() );
 	}
 
 	public static function handle_upload() {

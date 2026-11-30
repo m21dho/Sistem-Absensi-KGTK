@@ -8,7 +8,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class KGTK_DB {
 
-	const VERSION         = '22';
+	const VERSION         = '24';
 	const OPTION_VERSION  = 'kgtk_db_version';
 	const OPTION_PAGE_ID  = 'kgtk_page_id';
 	const DEFAULT_TIPE_PJ = 'Penanggung Jawab';
@@ -118,7 +118,8 @@ class KGTK_DB {
   UNIQUE KEY pelatihan_nik (pelatihan_id,nik),
   KEY kelas_id (kelas_id),
   KEY sekolah_id (sekolah_id),
-  KEY nik (nik)
+  KEY nik (nik),
+  KEY nip (nip)
 ) ENGINE=InnoDB {$charset_collate};",
 
 			"CREATE TABLE {$p}kgtk_guru (
@@ -126,7 +127,8 @@ class KGTK_DB {
 {$biodata_cols}
   updated_at datetime NOT NULL,
   PRIMARY KEY  (id),
-  UNIQUE KEY nik (nik)
+  UNIQUE KEY nik (nik),
+  KEY nip (nip)
 ) ENGINE=InnoDB {$charset_collate};",
 
 			"CREATE TABLE {$p}kgtk_sekolah (
@@ -181,6 +183,7 @@ class KGTK_DB {
   updated_at datetime NOT NULL,
   PRIMARY KEY  (id),
   KEY nik (nik),
+  KEY nip (nip),
   KEY nama (nama)
 ) ENGINE=InnoDB {$charset_collate};",
 		);

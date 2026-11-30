@@ -154,7 +154,7 @@ class KGTK_REST_Admin_Panitia extends KGTK_REST_Base {
 		$nik              = preg_replace( '/\D/', '', self::str( $in, 'nik' ) );
 		$nip              = preg_replace( '/\D/', '', self::str( $in, 'nip' ) );
 		$jabatan          = self::str( $in, 'jabatan' ) ?: 'Panitia Pelaksana';
-		$kelas_id         = isset( $in['kelas_id'] ) ? absint( $in['kelas_id'] ) : ( isset( $existing->kelas_id ) ? (int) $existing->kelas_id : 0 );
+		$kelas_id         = 0;
 		$instansi         = self::str( $in, 'instansi' );
 		$kabkota          = self::str( $in, 'kabkota' );
 		$hp               = self::str( $in, 'hp' );

@@ -4508,3 +4508,155 @@ html:has(.kgtk-portal-body) {
 .kgtk-wrap .kgtk-head--clean .kgtk-head-toolbar-label {
 	font-size: 11px
 }
+
+/* Ringkasan Info Pelatihan Collapsible */
+.kgtk-wrap .kgtk-summary--collapsible {
+	padding: 12px 16px;
+}
+
+.kgtk-wrap .kgtk-summary-bar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	flex-wrap: wrap;
+}
+
+.kgtk-wrap .kgtk-summary-meta {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+	flex: 1;
+	min-width: 0;
+}
+
+.kgtk-wrap .kgtk-summary-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 4px 10px;
+	border-radius: 99px;
+	background: #f1f5f9;
+	border: 1px solid #e2e8f0;
+	color: #334155;
+	font-size: 12.5px;
+	font-weight: 600;
+	line-height: 1.3;
+}
+
+.kgtk-wrap .kgtk-summary-chip.is-warn {
+	background: #fef3c7;
+	border-color: #fde68a;
+	color: #92400e;
+	font-weight: 700;
+}
+
+.kgtk-wrap .kgtk-summary-mini-bar {
+	display: inline-block;
+	width: 44px;
+	height: 6px;
+	border-radius: 99px;
+	background: #cbd5e1;
+	overflow: hidden;
+}
+
+.kgtk-wrap .kgtk-summary-mini-bar > span {
+	display: block;
+	height: 100%;
+	border-radius: 99px;
+	background: var(--blue);
+}
+
+.kgtk-wrap .kgtk-summary-actions {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	flex-shrink: 0;
+}
+
+.kgtk-wrap .kgtk-summary-actions .kgtk-btn {
+	min-height: 32px;
+	padding: 4px 10px;
+	font-size: 12.5px;
+}
+
+.kgtk-wrap .kgtk-summary-body {
+	margin-top: 14px;
+	padding-top: 14px;
+	border-top: 1px dashed #e2e8f0;
+}
+
+.kgtk-wrap .kgtk-summary-body[hidden] {
+	display: none !important;
+}
+
+/* Indikator Kontekstual Switcher & Badge Interaktif Kartu Kelas */
+.kgtk-wrap .kgtk-switcher-context {
+	display: inline-flex;
+	align-items: center;
+	padding: 2px 10px;
+	border-radius: 99px;
+	background: #dbeafe;
+	border: 1px solid #93c5fd;
+	color: #1e40af;
+	font-size: 11.5px;
+	font-weight: 700;
+}
+
+.kgtk-wrap .kgtk-scard-qbadge {
+	appearance: none;
+	border: 1px solid transparent;
+	border-radius: 6px;
+	padding: 2px 7px;
+	font-size: 10.5px;
+	font-weight: 700;
+	font-family: inherit;
+	cursor: pointer;
+	line-height: 1.35;
+	transition: transform .15s ease, box-shadow .15s ease, background-color .15s ease;
+	position: relative;
+	z-index: 3;
+}
+
+.kgtk-wrap .kgtk-scard-qbadge--panitia {
+	background: #e0f2fe;
+	color: #0369a1;
+	border-color: #bae6fd;
+}
+
+.kgtk-wrap .kgtk-scard-qbadge--panitia:hover {
+	background: #0284c7;
+	color: #ffffff;
+	border-color: #0284c7;
+	transform: translateY(-1px);
+	box-shadow: 0 2px 6px rgba(2, 132, 199, .28);
+}
+
+.kgtk-wrap .kgtk-scard-qbadge--lain {
+	background: #fef3c7;
+	color: #b45309;
+	border-color: #fde68a;
+}
+
+.kgtk-wrap .kgtk-scard-qbadge--lain:hover {
+	background: #d97706;
+	color: #ffffff;
+	border-color: #d97706;
+	transform: translateY(-1px);
+	box-shadow: 0 2px 6px rgba(217, 119, 6, .28);
+}
+
+@media (max-width: 720px) {
+	.kgtk-wrap .kgtk-unassigned-banner {
+		flex-wrap: wrap;
+	}
+	.kgtk-wrap .kgtk-btn-jump-unassigned {
+		margin-left: 0 !important;
+		width: 100%;
+	}
+	.kgtk-wrap .kgtk-summary-actions {
+		width: 100%;
+		justify-content: flex-end;
+	}
+}

@@ -287,6 +287,9 @@ class KGTK_Export {
 
 		$download = isset( $_GET['dl'] ) && '1' === (string) $_GET['dl'];
 
+		$tgl_ttd_raw    = isset( $_GET['tgl_ttd'] ) ? sanitize_text_field( wp_unslash( $_GET['tgl_ttd'] ) ) : '';
+		$tgl_ttd_custom = preg_match( '/^\d{4}-\d{2}-\d{2}$/', $tgl_ttd_raw ) ? $tgl_ttd_raw : '';
+
 		global $wpdb;
 		$tp = KGTK_DB::table( 'peserta' );
 		$tk = KGTK_DB::table( 'kelas' );
@@ -327,7 +330,7 @@ class KGTK_Export {
 			);
 		}
 
-		self::download_semua_biodata_pdf( $pesertas, $pelatihan, $peran_filter, ! empty( $ids_list ), $download );
+		self::download_semua_biodata_pdf( $pesertas, $pelatihan, $peran_filter, ! empty( $ids_list ), $download, $tgl_ttd_custom );
 	}
 
 	public static function handle_biodata_pdf() {
@@ -820,6 +823,9 @@ class KGTK_Export {
 			$params[] = (int) $kelas_id;
 		} elseif ( -1 === (int) $kelas_id ) {
 			$where[] = 'ps.kelas_id = 0';
+			if ( $is_all || 'panitia' !== strtolower( $peran_clean ) ) {
+				$where[] = "ps.peran != 'Panitia'";
+			}
 		}
 
 		$where_sql = implode( ' AND ', $where );
@@ -1017,7 +1023,8 @@ th.ttd { width: 25%; white-space: nowrap; text-align: center; font-size: 11pt; }
 td.ttd-col { width: 12.5%; padding: 1px 3px; font-size: 11pt; font-weight: bold; line-height: 1.1; }
 td.ttd-left { text-align: left; vertical-align: top; }
 td.ttd-right { text-align: right; vertical-align: bottom; }
-table.ttd { display: none; }
+table.ttd { width: 100%; border-collapse: collapse; border: 0; margin-top: 12px; page-break-inside: avoid; }
+table.ttd td { border: 0; vertical-align: top; }
 td.ttd-box { width: 250px; text-align: center; font-size: 11pt; }
 td.ttd-box strong { text-transform: uppercase !important; }
 div.space { height: 50px; }
@@ -1125,12 +1132,13 @@ div.space { height: 50px; }
 	/**
 	 * Render HTML 1 lembar biodata peserta sesuai standar resmi Kemendikdasmen.
 	 *
-	 * @param object $peserta   Data peserta.
-	 * @param object $pelatihan Data pelatihan.
-	 * @param string $kop_html  HTML Kop resmi (opsional).
+	 * @param object $peserta        Data peserta.
+	 * @param object $pelatihan      Data pelatihan.
+	 * @param string $kop_html       HTML Kop resmi (opsional).
+	 * @param string $tgl_ttd_custom Tanggal penandatangan khusus YYYY-MM-DD (opsional).
 	 * @return string HTML lembar biodata dalam div.bio-page.
 	 */
-	public static function render_single_biodata_html( $peserta, $pelatihan, $kop_html = '' ) {
+	public static function render_single_biodata_html( $peserta, $pelatihan, $kop_html = '', $tgl_ttd_custom = '' ) {
 		if ( empty( $kop_html ) ) {
 			$kop_html = KGTK_Helpers::kop_html( true );
 		}
@@ -1141,7 +1149,8 @@ div.space { height: 50px; }
 		$tgl_selesai_bio = ( ! empty( $peserta->kelas_tanggal_selesai ) && '0000-00-00' !== $peserta->kelas_tanggal_selesai ) ? $peserta->kelas_tanggal_selesai : $pelatihan->tanggal_selesai;
 		$tgl_pelatihan   = KGTK_Helpers::rentang_tanggal( $tgl_mulai_bio, $tgl_selesai_bio );
 		$tgl_pel_txt     = $tgl_pelatihan ? preg_replace( '/^tanggal\s*[:\-]?\s*/i', '', trim( $tgl_pelatihan ) ) : '';
-		$tgl_ttd         = KGTK_Helpers::format_tanggal( $tgl_mulai_bio );
+		$tgl_ttd_src     = ( '' !== $tgl_ttd_custom && preg_match( '/^\d{4}-\d{2}-\d{2}$/', $tgl_ttd_custom ) ) ? $tgl_ttd_custom : $tgl_mulai_bio;
+		$tgl_ttd         = KGTK_Helpers::format_tanggal( $tgl_ttd_src );
 		$lokasi          = ! empty( $pelatihan->lokasi ) ? $pelatihan->lokasi : 'Kepulauan Riau';
 
 		$h  = '<div class="bio-page">';
@@ -1220,13 +1229,14 @@ div.space { height: 50px; }
 	 * Download / Cetak PDF Semua Biodata Peserta per Pelatihan.
 	 * Format: 1 Halaman Per Peserta, siap print fisik.
 	 *
-	 * @param array  $pesertas     Daftar objek peserta.
-	 * @param object $pelatihan    Data pelatihan.
-	 * @param string $peran_filter Filter peran jika ada.
-	 * @param bool   $is_terpilih  True jika cetak hasil centang.
-	 * @param bool   $download     True jika force download attachment.
+	 * @param array  $pesertas       Daftar objek peserta.
+	 * @param object $pelatihan      Data pelatihan.
+	 * @param string $peran_filter   Filter peran jika ada.
+	 * @param bool   $is_terpilih    True jika cetak hasil centang.
+	 * @param bool   $download       True jika force download attachment.
+	 * @param string $tgl_ttd_custom Tanggal penandatangan khusus YYYY-MM-DD (opsional).
 	 */
-	public static function download_semua_biodata_pdf( array $pesertas, $pelatihan, $peran_filter = '', $is_terpilih = false, $download = false ) {
+	public static function download_semua_biodata_pdf( array $pesertas, $pelatihan, $peran_filter = '', $is_terpilih = false, $download = false, $tgl_ttd_custom = '' ) {
 		if ( ! self::libs_ready() ) {
 			wp_die( 'Library PDF belum terpasang.', 'Error', array( 'response' => 500 ) );
 		}
@@ -1257,34 +1267,37 @@ div.space { height: 50px; }
 		$html  = '<!DOCTYPE html><html><head><meta charset="utf-8">';
 		$html .= '<title>' . esc_html( $doc_title ) . '</title>';
 		$html .= '<style>';
-		/* Margin proporsional lebih ke dalam untuk kebutuhan jilid: Atas 1.5cm, Kanan 2.2cm, Bawah 1.5cm, Kiri 2.8cm */
-		$html .= '@page { margin: 1.5cm 2.2cm 1.5cm 2.8cm; size: A4 portrait; }';
+		/* Margin seimbang dengan lembar absen export PDF: Atas/Bawah 1.2cm, Kanan/Kiri 1.5cm */
+		$html .= '@page { margin: 1.2cm 1.5cm 1.2cm 1.5cm; size: A4 portrait; }';
 		$html .= 'body { font-family: "Times New Roman", Times, "Times-Roman", serif; font-size: 12pt; color: #000; line-height: 1.35; margin: 0; padding: 0; }';
 		$html .= '.bio-page { page-break-after: always; clear: both; }';
 		$html .= '.bio-page:last-child { page-break-after: avoid; }';
-		$html .= '.kgtk-kop-wrap { width: 100%; text-align: center; margin: 0 auto 10px; }';
-		$html .= '.kgtk-kop-tbl { margin: 0 auto; border-collapse: collapse; border: 0; width: auto; }';
+		$html .= '.kgtk-kop-wrap { width: 100%; text-align: center; margin: 0 auto 12px; }';
+		$html .= '.kgtk-kop-tbl { width: 100% !important; margin: 0 auto !important; border-collapse: collapse; border: 0; }';
 		$html .= '.kgtk-kop-tbl td { border: 0 !important; vertical-align: middle; }';
+		$html .= '.kgtk-kop-tbl td.kgtk-kop-left { width: 49% !important; text-align: right !important; padding: 0 10px 0 0 !important; }';
+		$html .= '.kgtk-kop-tbl td.kgtk-kop-right { width: 49% !important; text-align: left !important; padding: 0 0 0 10px !important; }';
 		$html .= '.kgtk-kop-tbl td.kgtk-kop-line { width: 1.5px !important; max-width: 1.5px !important; min-width: 1.5px !important; background-color: #0083C4 !important; padding: 0 !important; border: 0 !important; font-size: 1px !important; line-height: 1px !important; }';
 		$html .= '.kgtk-kop-tbl td.kgtk-kop-line div { width: 1.5px !important; height: 62px !important; background-color: #0083C4 !important; border: 0 !important; }';
-		$html .= '.title-box { text-align: center; margin: 6pt 0 10pt; }';
+		$html .= '.kgtk-kop-tbl img { height: 76px !important; max-height: 76px !important; width: auto !important; display: inline-block !important; vertical-align: middle !important; }';
+		$html .= '.title-box { width: 85%; text-align: center; margin: 6pt auto 10pt; }';
 		$html .= '.title-main { font-size: 15pt; font-weight: bold; text-transform: uppercase; margin-bottom: 2px; }';
 		$html .= '.title-sub { font-size: 13pt; font-weight: bold; margin-bottom: 2px; line-height: 1.25; }';
 		$html .= '.title-date { font-size: 13pt; margin-bottom: 2px; }';
 		$html .= '.title-loc { font-size: 13pt; margin-bottom: 8pt; }';
-		$html .= 'table.bio-box { width: 100%; border-collapse: collapse; border: 1.5px solid #000; margin-bottom: 14px; }';
+		$html .= 'table.bio-box { width: 85%; border-collapse: collapse; border: 1.5px solid #000; margin: 0 auto 14px; }';
 		$html .= 'table.bio-box td { padding: 3.5px 10px; font-size: 11.5pt; vertical-align: top; border: 0; }';
 		$html .= 'td.lbl { width: 34%; }';
 		$html .= 'td.sep { width: 4%; text-align: center; }';
 		$html .= 'td.val { width: 62%; }';
-		$html .= 'table.ttd-tbl { width: 100%; border-collapse: collapse; margin-top: 8px; }';
+		$html .= 'table.ttd-tbl { width: 85%; border-collapse: collapse; margin: 8px auto 0; }';
 		$html .= 'table.ttd-tbl td { border: 0; vertical-align: top; }';
 		$html .= 'td.ttd-right { width: 250px; text-align: center; font-size: 12pt; }';
 		$html .= '.space { height: 50px; }';
 		$html .= '</style></head><body>';
 
 		foreach ( $pesertas as $ps ) {
-			$html .= self::render_single_biodata_html( $ps, $pelatihan, $kop_html );
+			$html .= self::render_single_biodata_html( $ps, $pelatihan, $kop_html, $tgl_ttd_custom );
 		}
 
 		$html .= '</body></html>';
@@ -1389,7 +1402,8 @@ th.ttd { width: 25%; white-space: nowrap; text-align: center; font-size: 11pt; }
 td.ttd-col { width: 12.5%; padding: 1px 3px; font-size: 11pt; font-weight: bold; line-height: 1.1; }
 td.ttd-left { text-align: left; vertical-align: top; }
 td.ttd-right { text-align: right; vertical-align: bottom; }
-table.ttd { display: none; }
+table.ttd { width: 100%; border-collapse: collapse; border: 0; margin-top: 12px; page-break-inside: avoid; }
+table.ttd td { border: 0; vertical-align: top; }
 td.ttd-box { width: 250px; text-align: center; font-size: 11pt; }
 td.ttd-box strong { text-transform: uppercase !important; }
 div.space { height: 50px; }

@@ -33,6 +33,18 @@
 
 	function norm(s) { return String(s || '').toLowerCase(); }
 
+	function kabPriority(raw) {
+		var s = norm(raw);
+		if (s.indexOf('tanjungpinang') > -1 || s.indexOf('tanjung pinang') > -1) { return 0; }
+		if (s.indexOf('batam') > -1) { return 1; }
+		if (s.indexOf('bintan') > -1) { return 2; }
+		if (s.indexOf('karimun') > -1) { return 3; }
+		if (s.indexOf('lingga') > -1) { return 4; }
+		if (s.indexOf('anambas') > -1) { return 5; }
+		if (s.indexOf('natuna') > -1) { return 6; }
+		return 99;
+	}
+
 	function formatKabLabel(raw) {
 		var s = String(raw || '').trim();
 		if (!s || s === LAIN) { return s; }
@@ -61,7 +73,11 @@
 	function create(o) {
 		o = o || {};
 		var id = 'kgtk-sk-' + (++uid);
-		var kabs = o.kabkota || [];
+		var kabs = (o.kabkota || []).slice().sort(function (a, b) {
+			var pa = kabPriority(a), pb = kabPriority(b);
+			if (pa !== pb) { return pa - pb; }
+			return String(a).localeCompare(String(b));
+		});
 		var hasList = kabs.length > 0;
 		var cache = {};
 		var st = { kab: '', list: [], sel: null, manual: false, active: -1 };
@@ -71,7 +87,7 @@
 		var isManualOnly = !!o.manualOnly;
 
 		/* ---- isian manual (juga satu-satunya isian bila data sekolah belum ada atau mode manualOnly) ---- */
-		var manualInput = el('input', { class: 'kgtk-input', type: 'text', id: id + '-manual', maxlength: 200, placeholder: isManualOnly ? 'Ketik nama instansi / unit kerja Anda' : 'Ketik nama sekolah/instansi atau NPSN', autocomplete: 'off' });
+		var manualInput = el('input', { class: 'kgtk-input', type: 'text', id: id + '-manual', maxlength: 200, placeholder: isManualOnly ? 'Ketik nama instansi / unit kerja Anda' : 'Ketik nama resmi sekolah / instansi (mis. SDN 001 Batam)', autocomplete: 'off' });
 		var manualWrap = el('label', { class: 'kgtk-field', for: id + '-manual' }, [el('span', { text: isManualOnly ? 'Instansi *' : (hasList ? 'Nama sekolah/instansi (diketik) *' : 'Asal sekolah/instansi *') }), manualInput]);
 
 		if (!hasList) {
@@ -94,7 +110,7 @@
 		var cari = el('input', { class: 'kgtk-input', type: 'text', id: id + '-cari', placeholder: 'Ketik untuk mencari sekolah/instansi atau NPSN', autocomplete: 'off', role: 'combobox', 'aria-expanded': 'false', 'aria-controls': id + '-list' });
 		var list = el('ul', { class: 'kgtk-combo-list', id: id + '-list', role: 'listbox', hidden: true });
 		var info = el('small', { class: 'kgtk-combo-info' });
-		var toggle = el('button', { type: 'button', class: 'kgtk-link' });
+		var toggle = el('button', { type: 'button', class: 'kgtk-sekolah-manual-btn' });
 		var comboBox = el('div', { class: 'kgtk-field' }, [
 			el('label', { for: id + '-cari' }, [el('span', { text: 'Asal sekolah/instansi *' })]),
 			el('div', { class: 'kgtk-combo' }, [cari, list]),
@@ -117,7 +133,13 @@
 			comboBox.hidden = !ada || man;
 			manualWrap.hidden = !ada || !man;
 			toggle.hidden = !ada || lain;
-			toggle.textContent = st.manual ? 'Pilih sekolah/instansi dari daftar' : 'Sekolah/instansi saya tidak ada di daftar';
+			if (st.manual) {
+				toggle.className = 'kgtk-sekolah-manual-btn is-back';
+				toggle.textContent = '← Kembali pilih sekolah / instansi dari daftar';
+			} else {
+				toggle.className = 'kgtk-sekolah-manual-btn';
+				toggle.textContent = '+ Sekolah / instansi Anda tidak terdaftar? Klik di sini untuk mengisi secara manual';
+			}
 		}
 
 		function tutup() { list.hidden = true; cari.setAttribute('aria-expanded', 'false'); st.active = -1; }
@@ -126,6 +148,15 @@
 			st.sel = item;
 			cari.value = item.nama;
 			tutup();
+		}
+
+		function aktifkanManual(prefill) {
+			st.manual = true;
+			st.sel = null;
+			manualInput.value = prefill || '';
+			tutup();
+			sync();
+			manualInput.focus();
 		}
 
 		function render() {
@@ -141,8 +172,29 @@
 				li.addEventListener('mousedown', function (e) { e.preventDefault(); pilih(s); });
 				list.appendChild(li);
 			});
-			if (!tampil.length) { list.appendChild(el('li', { class: 'kgtk-combo-empty', text: 'Tidak ada sekolah/instansi yang cocok.' })); }
-			if (hasil.length > tampil.length) { list.appendChild(el('li', { class: 'kgtk-combo-empty', text: 'Menampilkan 40 dari ' + hasil.length + ' sekolah/instansi. Ketik untuk mempersempit.' })); }
+			if (!tampil.length) {
+				list.appendChild(el('li', { class: 'kgtk-combo-empty', text: 'Sekolah / instansi tidak ditemukan dalam daftar.' }));
+				var emptyManualLi = el('li', { class: 'kgtk-combo-manual-action', role: 'option' }, [
+					el('span', { text: '+ Instansi tidak terdaftar? Klik di sini untuk mengisi secara manual' })
+				]);
+				emptyManualLi.addEventListener('mousedown', function (e) {
+					e.preventDefault();
+					aktifkanManual(cari.value.trim());
+				});
+				list.appendChild(emptyManualLi);
+			} else {
+				if (hasil.length > tampil.length) {
+					list.appendChild(el('li', { class: 'kgtk-combo-empty', text: 'Menampilkan 40 dari ' + hasil.length + ' sekolah/instansi. Ketik untuk mempersempit.' }));
+				}
+				var stickyManualLi = el('li', { class: 'kgtk-combo-manual-action is-sticky', role: 'option' }, [
+					el('span', { text: '+ Sekolah / instansi tidak ditemukan? Tambahkan secara manual' })
+				]);
+				stickyManualLi.addEventListener('mousedown', function (e) {
+					e.preventDefault();
+					aktifkanManual(cari.value.trim());
+				});
+				list.appendChild(stickyManualLi);
+			}
 			st.shown = tampil;
 			list.hidden = false;
 			cari.setAttribute('aria-expanded', 'true');
@@ -182,9 +234,13 @@
 			else if (e.key === 'Escape') { tutup(); }
 		});
 		toggle.addEventListener('click', function () {
-			st.manual = !st.manual; st.sel = null; cari.value = ''; manualInput.value = '';
-			sync();
-			(st.manual ? manualInput : cari).focus();
+			if (!st.manual) {
+				aktifkanManual(cari.value.trim());
+			} else {
+				st.manual = false; st.sel = null; manualInput.value = '';
+				sync();
+				cari.focus();
+			}
 		});
 		sync();
 
@@ -201,7 +257,7 @@
 			validate: function () {
 				if (!st.kab) { return 'Pilih kabupaten/kota.'; }
 				if (manualMode()) { return manualInput.value.trim() ? '' : 'Ketik nama sekolah/instansi Anda.'; }
-				return st.sel ? '' : 'Pilih sekolah/instansi dari daftar, atau pilih "Sekolah/instansi saya tidak ada di daftar".';
+				return st.sel ? '' : 'Silakan pilih sekolah/instansi dari daftar, atau klik tombol "Sekolah / instansi Anda tidak terdaftar? Klik di sini untuk mengisi secara manual".';
 			},
 			setValue: function (v) {
 				v = v || {};

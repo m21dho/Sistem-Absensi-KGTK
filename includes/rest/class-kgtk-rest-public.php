@@ -95,14 +95,15 @@ class KGTK_REST_Public extends KGTK_REST_Base {
 	}
 
 	/**
-	 * Verifikasi kredensial guru (tipe: "hp" atau "email").
-	 * Hanya mencocokkan input normalized dengan kgtk_guru (bukan kgtk_peserta).
-	 * Memakai hash_equals() dan menjaga timing konsisten walau NIK tidak ditemukan.
+	 * Verifikasi kredensial guru/panitia (tipe: "hp" atau "email") berdasarkan NIK atau NIP.
+	 * Memakai hash_equals() dan menjaga timing konsisten walau identitas tidak ditemukan.
 	 */
-	public static function verify_guru_credentials( $nik, $tipe, $nilai ) {
+	public static function verify_guru_credentials( $identitas, $tipe, $nilai, $id_type = 'nik' ) {
 		global $wpdb;
 
-		if ( ! preg_match( '/^\d{16}$/', $nik ) || ! in_array( $tipe, array( 'hp', 'email' ), true ) || '' === trim( (string) $nilai ) ) {
+		$is_nip = ( 'nip' === $id_type );
+		$pattern = $is_nip ? '/^\d{18}$/' : '/^\d{16}$/';
+		if ( ! preg_match( $pattern, (string) $identitas ) || ! in_array( $tipe, array( 'hp', 'email' ), true ) || '' === trim( (string) $nilai ) ) {
 			return false;
 		}
 
@@ -117,10 +118,34 @@ class KGTK_REST_Public extends KGTK_REST_Base {
 			return false;
 		}
 
-		$tg       = KGTK_DB::table( 'guru' );
-		$guru_row = $wpdb->get_row( $wpdb->prepare( "SELECT nama, gelar_depan, gelar_belakang, nik, tempat_lahir, tanggal_lahir, jenis_kelamin, alamat, alamat_instansi, pangkat_golongan, agama, pendidikan, bank, rekening, npwp, pengalaman_jabatan, sekolah, kabkota, sekolah_id, peran, jenis_gtk, hp, nisn, nuptk, nip, email, email_belajar, email_guru, simpkb FROM {$tg} WHERE nik = %s", $nik ), ARRAY_A );
+		$tg = KGTK_DB::table( 'guru' );
+		if ( $is_nip ) {
+			$guru_row = $wpdb->get_row( $wpdb->prepare( "SELECT nama, gelar_depan, gelar_belakang, nik, tempat_lahir, tanggal_lahir, jenis_kelamin, alamat, alamat_instansi, pangkat_golongan, agama, pendidikan, bank, rekening, npwp, pengalaman_jabatan, sekolah, kabkota, sekolah_id, peran, jenis_gtk, hp, nisn, nuptk, nip, email, email_belajar, email_guru, simpkb FROM {$tg} WHERE nip = %s LIMIT 1", $identitas ), ARRAY_A );
+			if ( ! $guru_row ) {
+				$tpan    = KGTK_DB::table( 'panitia' );
+				$pan_row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$tpan} WHERE nip = %s LIMIT 1", $identitas ), ARRAY_A );
+				if ( $pan_row ) {
+					$guru_row = array(
+						'nama'          => $pan_row['nama'],
+						'nip'           => $pan_row['nip'],
+						'nik'           => $pan_row['nik'],
+						'sekolah'       => $pan_row['instansi'],
+						'kabkota'       => $pan_row['kabkota'],
+						'hp'            => $pan_row['hp'],
+						'email'         => $pan_row['email'],
+						'email_belajar' => '',
+						'peran'         => 'Panitia',
+						'jenis_gtk'     => $pan_row['jabatan'],
+						'jabatan'       => $pan_row['jabatan'],
+					);
+				}
+			}
+		} else {
+			$guru_row = $wpdb->get_row( $wpdb->prepare( "SELECT nama, gelar_depan, gelar_belakang, nik, tempat_lahir, tanggal_lahir, jenis_kelamin, alamat, alamat_instansi, pangkat_golongan, agama, pendidikan, bank, rekening, npwp, pengalaman_jabatan, sekolah, kabkota, sekolah_id, peran, jenis_gtk, hp, nisn, nuptk, nip, email, email_belajar, email_guru, simpkb FROM {$tg} WHERE nik = %s", $identitas ), ARRAY_A );
+		}
+
 		if ( $guru_row ) {
-			$guru_row['jabatan'] = $guru_row['jenis_gtk'];
+			$guru_row['jabatan'] = isset( $guru_row['jenis_gtk'] ) ? $guru_row['jenis_gtk'] : '';
 			if ( empty( $guru_row['nuptk'] ) && ! empty( $guru_row['nisn'] ) ) {
 				$guru_row['nuptk'] = $guru_row['nisn'];
 			}
@@ -149,8 +174,8 @@ class KGTK_REST_Public extends KGTK_REST_Base {
 			}
 			return false;
 		} else {
-			$stored_bel = self::norm_email( $guru_row['email_belajar'] );
-			$stored_em  = self::norm_email( $guru_row['email'] );
+			$stored_bel = self::norm_email( isset( $guru_row['email_belajar'] ) ? $guru_row['email_belajar'] : '' );
+			$stored_em  = self::norm_email( isset( $guru_row['email'] ) ? $guru_row['email'] : '' );
 			if ( '' !== $stored_bel && hash_equals( $stored_bel, $target ) ) {
 				return $guru_row;
 			}
@@ -177,7 +202,7 @@ class KGTK_REST_Public extends KGTK_REST_Base {
 		$nip     = preg_replace( '/\D/', '', self::str( $in, 'nip' ) );
 		$nik     = self::str( $in, 'nik' );
 
-		// Jika pengguna memilih/memasukkan NIP 18 digit (khusus Panitia / ASN)
+		// Jika pengguna memilih/memasukkan NIP 18 digit
 		if ( 'nip' === $id_type || ( empty( $nik ) && 18 === strlen( $nip ) ) ) {
 			if ( ! preg_match( '/^\d{18}$/', $nip ) ) {
 				return self::err( 'nip', 'NIP harus 18 digit angka.', 422 );
@@ -186,17 +211,58 @@ class KGTK_REST_Public extends KGTK_REST_Base {
 			$kelas = KGTK_Helpers::kelas_stats( $p->id );
 			$pel   = self::pelatihan_payload( $p, $kelas );
 
-			// Cek apakah sudah terdaftar di pelatihan ini berdasarkan NIP
+			// Cek apakah sudah terdaftar di pelatihan ini berdasarkan NIP atau NIK pemilik NIP
 			$tp  = KGTK_DB::table( 'peserta' );
-			$reg = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$tp} WHERE pelatihan_id = %d AND nip = %s", $p->id, $nip ) );
+			$reg = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$tp} WHERE pelatihan_id = %d AND nip = %s LIMIT 1", $p->id, $nip ) );
 			if ( $reg ) {
+				$reg_full = self::find_registrasi( $p->id, $reg->nik );
+				$row_reg  = $reg_full ? $reg_full : $reg;
 				return self::respond(
 					array(
 						'status'    => 'terdaftar',
 						'pelatihan' => $pel,
-						'hasil'     => self::hasil( $p, $reg->nama, $reg->sekolah, $reg->peran, '', 0, 0, $reg->jenis_gtk ),
+						'hasil'     => self::hasil(
+							$p,
+							$row_reg->nama,
+							$row_reg->sekolah,
+							$row_reg->peran,
+							isset( $row_reg->kelas_nama ) ? $row_reg->kelas_nama : '',
+							( isset( $row_reg->slot ) && KGTK_Helpers::PERAN_SLOT === $row_reg->peran ) ? (int) $row_reg->slot : 0,
+							isset( $row_reg->nomor ) ? $row_reg->nomor : 0,
+							$row_reg->jenis_gtk,
+							isset( $row_reg->kelas_tanggal_mulai ) ? (string) $row_reg->kelas_tanggal_mulai : '',
+							isset( $row_reg->kelas_tanggal_selesai ) ? (string) $row_reg->kelas_tanggal_selesai : '',
+							isset( $row_reg->kelas_id ) ? (int) $row_reg->kelas_id : 0
+						),
 					)
 				);
+			}
+
+			$tg       = KGTK_DB::table( 'guru' );
+			$guru_nik = $wpdb->get_var( $wpdb->prepare( "SELECT nik FROM {$tg} WHERE nip = %s LIMIT 1", $nip ) );
+			if ( $guru_nik ) {
+				$reg_by_nik = self::find_registrasi( $p->id, $guru_nik );
+				if ( $reg_by_nik ) {
+					return self::respond(
+						array(
+							'status'    => 'terdaftar',
+							'pelatihan' => $pel,
+							'hasil'     => self::hasil(
+								$p,
+								$reg_by_nik->nama,
+								$reg_by_nik->sekolah,
+								$reg_by_nik->peran,
+								$reg_by_nik->kelas_nama,
+								KGTK_Helpers::PERAN_SLOT === $reg_by_nik->peran ? (int) $reg_by_nik->slot : 0,
+								$reg_by_nik->nomor,
+								$reg_by_nik->jenis_gtk,
+								isset( $reg_by_nik->kelas_tanggal_mulai ) ? (string) $reg_by_nik->kelas_tanggal_mulai : '',
+								isset( $reg_by_nik->kelas_tanggal_selesai ) ? (string) $reg_by_nik->kelas_tanggal_selesai : '',
+								isset( $reg_by_nik->kelas_id ) ? (int) $reg_by_nik->kelas_id : 0
+							),
+						)
+					);
+				}
 			}
 
 			if ( KGTK_Helpers::is_deadline_passed( $p, $kelas ) ) {
@@ -208,34 +274,45 @@ class KGTK_REST_Public extends KGTK_REST_Base {
 				);
 			}
 
-			// Ambil data profil dari kgtk_guru atau kgtk_panitia jika ada
-			$tg       = KGTK_DB::table( 'guru' );
-			$guru_row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$tg} WHERE nip = %s LIMIT 1", $nip ), ARRAY_A );
-			if ( ! $guru_row ) {
-				$tpan    = KGTK_DB::table( 'panitia' );
-				$pan_row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$tpan} WHERE nip = %s LIMIT 1", $nip ), ARRAY_A );
-				if ( $pan_row ) {
-					$guru_row = array(
-						'nama'      => $pan_row['nama'],
-						'nip'       => $pan_row['nip'],
-						'nik'       => $pan_row['nik'],
-						'sekolah'   => $pan_row['instansi'],
-						'kabkota'   => $pan_row['kabkota'],
-						'hp'        => $pan_row['hp'],
-						'email'     => $pan_row['email'],
-						'peran'     => 'Panitia',
-						'jenis_gtk' => $pan_row['jabatan'],
-					);
+			$tipe  = self::str( $in, 'tipe' );
+			$nilai = self::str( $in, 'nilai' );
+
+			if ( '' !== $tipe || '' !== $nilai ) {
+				$v_rl = self::check_verif_rate_limit( $nip );
+				if ( is_wp_error( $v_rl ) ) {
+					return $v_rl;
 				}
+				$guru = self::verify_guru_credentials( $nip, $tipe, $nilai, 'nip' );
+				if ( ! $guru ) {
+					self::record_verif_failure( $nip );
+					return self::err( 'verifikasi_gagal', 'Data tidak cocok. Periksa NIP dan nomor HP atau email yang Anda daftarkan.', 422 );
+				}
+				return self::respond(
+					array(
+						'status'        => 'ok',
+						'pelatihan'     => $pel,
+						'nik_terdaftar' => true,
+						'id_type'       => 'nip',
+						'nip'           => $nip,
+						'guru'          => $guru,
+					)
+				);
+			}
+
+			$ada_di_guru = (bool) $guru_nik;
+			if ( ! $ada_di_guru ) {
+				$tpan        = KGTK_DB::table( 'panitia' );
+				$ada_di_guru = (bool) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$tpan} WHERE nip = %s LIMIT 1", $nip ) );
 			}
 
 			return self::respond(
 				array(
-					'status'    => 'belum',
-					'pelatihan' => $pel,
-					'guru'      => $guru_row,
-					'nip'       => $nip,
-					'id_type'   => 'nip',
+					'status'        => 'ok',
+					'pelatihan'     => $pel,
+					'nik_terdaftar' => $ada_di_guru,
+					'id_type'       => 'nip',
+					'nip'           => $nip,
+					'guru'          => null,
 				)
 			);
 		}
@@ -440,6 +517,12 @@ class KGTK_REST_Public extends KGTK_REST_Base {
 			return $d;
 		}
 
+		if ( empty( $d['sekolah_id'] ) && ! empty( $d['kabkota'] ) && KGTK_Helpers::KABKOTA_LAIN !== $d['kabkota'] ) {
+			$auto_sek        = self::ensure_sekolah_manual( $d['kabkota'], $d['sekolah'] );
+			$d['sekolah_id'] = $auto_sek['sekolah_id'];
+			$d['sekolah']    = $auto_sek['sekolah'];
+		}
+
 		global $wpdb;
 		$tg = KGTK_DB::table( 'guru' );
 		$tp = KGTK_DB::table( 'peserta' );
@@ -571,6 +654,59 @@ class KGTK_REST_Public extends KGTK_REST_Base {
 		return true === $ok ? array( 'kabkota' => $kab, 'sekolah_id' => 0, 'sekolah' => $manual ) : $ok;
 	}
 
+	/**
+	 * Auto-Simpan Pintar: menyimpan instansi yang diketik manual ke kgtk_sekolah (jenjang 'Input Peserta')
+	 * dengan normalisasi spasi, filter anti-sampah, dan pengecekan duplikat case-insensitive.
+	 */
+	public static function ensure_sekolah_manual( $kabkota, $nama_manual ) {
+		global $wpdb;
+
+		$nama = trim( (string) preg_replace( '/\s+/u', ' ', (string) $nama_manual ) );
+		$kab  = trim( (string) $kabkota );
+
+		if ( '' === $kab || KGTK_Helpers::KABKOTA_LAIN === $kab || ! in_array( $kab, KGTK_Helpers::kabkota_list(), true ) ) {
+			return array( 'sekolah_id' => 0, 'sekolah' => $nama );
+		}
+
+		$len = self::len( $nama );
+		if ( $len < 4 || $len > 200 || ! preg_match( '/[a-zA-Z]{2,}/', $nama ) ) {
+			return array( 'sekolah_id' => 0, 'sekolah' => $nama );
+		}
+
+		$blacklist = array( 'test', 'testing', 'coba', 'percobaan', 'asdf', 'none', 'tidak ada', 'belum ada' );
+		if ( in_array( strtolower( $nama ), $blacklist, true ) ) {
+			return array( 'sekolah_id' => 0, 'sekolah' => $nama );
+		}
+
+		$ts       = KGTK_DB::table( 'sekolah' );
+		$existing = $wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT id, nama FROM {$ts} WHERE kabkota = %s AND LOWER(TRIM(nama)) = LOWER(%s) LIMIT 1",
+				$kab,
+				$nama
+			)
+		);
+		if ( $existing ) {
+			return array( 'sekolah_id' => (int) $existing->id, 'sekolah' => $existing->nama );
+		}
+
+		$ins = $wpdb->insert(
+			$ts,
+			array(
+				'kabkota' => $kab,
+				'nama'    => $nama,
+				'npsn'    => '',
+				'jenjang' => 'Input Peserta',
+			),
+			array( '%s', '%s', '%s', '%s' )
+		);
+		if ( false !== $ins && $wpdb->insert_id ) {
+			return array( 'sekolah_id' => (int) $wpdb->insert_id, 'sekolah' => $nama );
+		}
+
+		return array( 'sekolah_id' => 0, 'sekolah' => $nama );
+	}
+
 	/** Validasi dan sanitasi biodata peserta. Mengembalikan array data atau WP_Error. */
 	public static function validasi_peserta( $in, $is_admin = false, $pelatihan = null ) {
 		if ( null === $pelatihan && ! empty( $in['kode'] ) ) {
@@ -662,8 +798,8 @@ class KGTK_REST_Public extends KGTK_REST_Base {
 		if ( '' === $d['pangkat_golongan'] ) {
 			return self::err( 'pangkat_golongan', 'Pangkat / Golongan wajib diisi.', 422 );
 		}
-		if ( 'S1' === $d['pendidikan'] || 'D4' === $d['pendidikan'] ) {
-			$d['pendidikan'] = 'D4 / S1';
+		if ( 'D4 / S1' === $d['pendidikan'] ) {
+			$d['pendidikan'] = 'S1';
 		} elseif ( 'SMA' === $d['pendidikan'] || 'SMK' === $d['pendidikan'] ) {
 			$d['pendidikan'] = 'SMA/SMK Sederajat';
 		}
@@ -751,14 +887,16 @@ class KGTK_REST_Public extends KGTK_REST_Base {
 			if ( '' === $d['bank'] || self::len( $d['bank'] ) > 60 ) {
 				return self::err( 'bank', 'Nama bank wajib diisi (maksimal 60 karakter).', 422 );
 			}
-			if ( '' === $d['rekening'] || ! preg_match( '/^[0-9\- ]{5,30}$/', $d['rekening'] ) ) {
-				return self::err( 'rekening', 'Nomor rekening wajib diisi (hanya angka/tanda hubung, 5-30 digit).', 422 );
+			if ( '' === $d['rekening'] ) {
+				return self::err( 'rekening', 'Nomor rekening wajib diisi.', 422 );
+			} elseif ( ! preg_match( '/^[0-9\- ]{5,30}$/', $d['rekening'] ) ) {
+				return self::err( 'rekening', 'Nomor rekening tidak valid', 422 );
 			}
 			if ( '' !== $d['npwp'] && self::len( $d['npwp'] ) > 30 ) {
 				return self::err( 'npwp', 'NPWP maksimal 30 karakter (kosongkan jika tidak ada).', 422 );
 			}
-			if ( '' === $d['pengalaman_jabatan'] || self::len( $d['pengalaman_jabatan'] ) > 255 ) {
-				return self::err( 'pengalaman_jabatan', 'Pengalaman jabatan wajib diisi (maksimal 255 karakter).', 422 );
+			if ( '' !== $d['pengalaman_jabatan'] && self::len( $d['pengalaman_jabatan'] ) > 255 ) {
+				return self::err( 'pengalaman_jabatan', 'Pengalaman jabatan maksimal 255 karakter.', 422 );
 			}
 
 			if ( 'Peserta' === $d['peran'] ) {
@@ -894,6 +1032,12 @@ class KGTK_REST_Public extends KGTK_REST_Base {
 		if ( $ada ) {
 			$wpdb->query( 'ROLLBACK' );
 			return self::err( 'sudah_terdaftar', 'NIK ini sudah terdaftar pada pelatihan ini.', 409 );
+		}
+
+		if ( empty( $d['sekolah_id'] ) && ! empty( $d['kabkota'] ) && KGTK_Helpers::KABKOTA_LAIN !== $d['kabkota'] ) {
+			$auto_sek        = self::ensure_sekolah_manual( $d['kabkota'], $d['sekolah'] );
+			$d['sekolah_id'] = $auto_sek['sekolah_id'];
+			$d['sekolah']    = $auto_sek['sekolah'];
 		}
 
 		// Cek apakah data guru sudah ada sebelumnya untuk NIK ini.
@@ -1106,7 +1250,10 @@ class KGTK_REST_Public extends KGTK_REST_Base {
 			if ( is_wp_error( $v_rl ) ) {
 				return $v_rl;
 			}
-			$guru = self::verify_guru_credentials( $d['nik'], $tipe, $nilai );
+			$guru = self::verify_guru_credentials( $d['nik'], $tipe, $nilai, 'nik' );
+			if ( ! $guru && ! empty( $d['nip'] ) ) {
+				$guru = self::verify_guru_credentials( $d['nip'], $tipe, $nilai, 'nip' );
+			}
 			if ( ! $guru ) {
 				self::record_verif_failure( $d['nik'] );
 				return self::err( 'verifikasi_gagal', 'Data tidak cocok. Periksa NIK dan nomor HP atau email belajar.id yang Anda daftarkan.', 422 );

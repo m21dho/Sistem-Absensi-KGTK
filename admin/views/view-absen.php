@@ -103,67 +103,97 @@ $pel_json = wp_json_encode( array(
 			<div class="kgtk-unassigned-icon">&#9888;&#65039;</div>
 			<div class="kgtk-unassigned-text">
 				<strong>Ada <?php echo (int) $unassigned; ?> <?php echo $is_acara ? 'peserta/tamu' : 'guru'; ?> yang baru mendaftar dan belum ditentukan <?php echo $is_acara ? 'kategori/kelasnya' : 'kelasnya'; ?>!</strong>
-				<p><?php echo $is_acara ? 'Peserta mendaftar acara tanpa memilih kategori/kelas. Silakan tentukan kategori/kelas untuk mereka pada tab <b>Atur Kategori / Kelas Peserta</b> di bawah ini.' : 'Guru mendaftar pelatihan tanpa memilih kelas. Silakan pilihkan kelas untuk mereka pada tab <b>Atur Kelas Peserta</b> di bawah ini.'; ?></p>
+				<p><?php echo $is_acara ? 'Peserta mendaftar acara tanpa memilih kategori/kelas. Silakan tentukan kategori/kelas untuk mereka pada tab <b>Kelola Kategori &amp; Peserta</b> di bawah ini.' : 'Guru mendaftar pelatihan tanpa memilih kelas. Silakan pilihkan kelas untuk mereka pada tab <b>Kelola Kelas &amp; Peserta</b> di bawah ini.'; ?></p>
 			</div>
+			<button type="button" class="kgtk-btn kgtk-btn--yellow kgtk-btn-jump-unassigned" style="margin-left:auto;white-space:nowrap;">Tampilkan Belum Ada Kelas &rarr;</button>
 		</div>
 	<?php endif; ?>
 
-	<!-- Ringkasan Info Pelatihan -->
-	<section class="kgtk-card kgtk-summary">
-		<dl class="kgtk-dl">
-			<?php
-			$pj_label = ( isset( $p->tipe_pj ) && 'Ketua' === $p->tipe_pj ) ? 'Ketua' : 'Penanggung jawab';
-			$items = array(
-				'Penyelenggara'  => '' !== $p->penyelenggara ? $p->penyelenggara : '-',
-				'Tanggal'        => $tgl,
-				'Lokasi'         => $lok,
-				$pj_label        => '' !== trim( (string) $p->penanggung_jawab ) ? $p->penanggung_jawab : '-',
-				'Kode ' . ( $is_acara ? 'Acara' : 'Pelatihan' ) => $p->kode,
-			);
-			if ( ! empty( $p->deadline_pendaftaran ) ) {
-				$dl_info = KGTK_Helpers::format_deadline( $p->deadline_pendaftaran );
-				if ( KGTK_Helpers::is_deadline_passed( $p ) ) {
-					$dl_info .= ' (Ditutup / Lewat)';
-				}
-				$items['Batas Pendaftaran'] = $dl_info;
-			}
-			foreach ( $items as $k => $v ) {
-				echo '<div><dt>' . esc_html( $k ) . '</dt><dd>' . esc_html( $v ) . '</dd></div>';
-			}
-			?>
-		</dl>
-
-		<?php if ( '' !== (string) $p->keterangan ) : ?>
-			<p class="kgtk-ket"><?php echo nl2br( esc_html( $p->keterangan ) ); ?></p>
-		<?php endif; ?>
-
-		<div class="kgtk-plabel">
-			<span>Total pendaftar: <strong><?php echo (int) $total_pendaftar; ?> orang</strong> (Di kelas: <?php echo (int) $tot['terisi']; ?> &middot; Belum ada kelas: <?php echo (int) $unassigned; ?>)</span>
-			<strong>Kapasitas slot: <?php echo (int) $tot['terisi'] . '/' . (int) $tot['slot']; ?> &middot; sisa <?php echo (int) $tot['sisa']; ?> slot</strong>
+	<!-- Ringkasan Info Pelatihan (Ringkas & Collapsible) -->
+	<section class="kgtk-card kgtk-summary kgtk-summary--collapsible" id="kgtk-summary-card">
+		<div class="kgtk-summary-bar">
+			<div class="kgtk-summary-meta">
+				<span class="kgtk-summary-chip">&#128197; <?php echo esc_html( $tgl ); ?></span>
+				<?php if ( '' !== trim( (string) $lok ) && '-' !== trim( (string) $lok ) ) : ?>
+					<span class="kgtk-summary-chip">&#128205; <?php echo esc_html( $lok ); ?></span>
+				<?php endif; ?>
+				<span class="kgtk-summary-chip kgtk-summary-chip--slot">
+					Slot: <strong><?php echo (int) $tot['terisi'] . '/' . (int) $tot['slot']; ?></strong>
+					<span class="kgtk-summary-mini-bar" aria-hidden="true"><span style="width:<?php echo (int) min( 100, $tot['persen'] ); ?>%"></span></span>
+				</span>
+				<?php if ( $unassigned > 0 ) : ?>
+					<span class="kgtk-summary-chip is-warn">&#9888;&#65039; <?php echo (int) $unassigned; ?> Belum Ada Kelas</span>
+				<?php endif; ?>
+			</div>
+			<div class="kgtk-summary-actions">
+				<button type="button" class="kgtk-btn kgtk-btn--ghost" data-copy="<?php echo esc_attr( $link ); ?>" title="Salin link formulir pendaftaran">&#128279; Salin Link</button>
+				<button type="button" class="kgtk-btn kgtk-btn--ghost" id="kgtk-btn-toggle-summary" aria-expanded="false" aria-controls="kgtk-summary-body">Detail Info &#9662;</button>
+			</div>
 		</div>
 
-		<?php
-		echo KGTK_Admin::progress( $tot['persen'], $tot['penuh'] );
-		echo KGTK_Admin::chips( $kelas );
-		?>
+		<div class="kgtk-summary-body" id="kgtk-summary-body" hidden>
+			<dl class="kgtk-dl">
+				<?php
+				$pj_label = ( isset( $p->tipe_pj ) && 'Ketua' === $p->tipe_pj ) ? 'Ketua' : 'Penanggung jawab';
+				$items = array(
+					'Penyelenggara'  => '' !== $p->penyelenggara ? $p->penyelenggara : '-',
+					'Tanggal'        => $tgl,
+					'Lokasi'         => $lok,
+					$pj_label        => '' !== trim( (string) $p->penanggung_jawab ) ? $p->penanggung_jawab : '-',
+					'Kode ' . ( $is_acara ? 'Acara' : 'Pelatihan' ) => $p->kode,
+				);
+				if ( ! empty( $p->deadline_pendaftaran ) ) {
+					$dl_info = KGTK_Helpers::format_deadline( $p->deadline_pendaftaran );
+					if ( KGTK_Helpers::is_deadline_passed( $p ) ) {
+						$dl_info .= ' (Ditutup / Lewat)';
+					}
+					$items['Batas Pendaftaran'] = $dl_info;
+				}
+				foreach ( $items as $k => $v ) {
+					echo '<div><dt>' . esc_html( $k ) . '</dt><dd>' . esc_html( $v ) . '</dd></div>';
+				}
+				?>
+			</dl>
 
-		<?php if ( $tot['lain'] > 0 ) : ?>
-			<p class="kgtk-muted kgtk-lain">Peran lain (panitia, fasilitator, pengajar, narasumber, penceramah): <?php echo (int) $tot['lain']; ?> orang. Tidak memakai slot.</p>
-		<?php endif; ?>
+			<?php if ( '' !== (string) $p->keterangan ) : ?>
+				<p class="kgtk-ket"><?php echo nl2br( esc_html( $p->keterangan ) ); ?></p>
+			<?php endif; ?>
 
-		<div class="kgtk-share">
-			<input type="text" class="kgtk-input" readonly value="<?php echo esc_attr( $link ); ?>" aria-label="Link pendaftaran">
-			<button type="button" class="kgtk-btn kgtk-btn--ghost" data-copy="<?php echo esc_attr( $link ); ?>">Salin link</button>
+			<div class="kgtk-plabel">
+				<span>Total pendaftar: <strong><?php echo (int) $total_pendaftar; ?> orang</strong> (Di kelas: <?php echo (int) $tot['terisi']; ?> &middot; Belum ada kelas: <?php echo (int) $unassigned; ?>)</span>
+				<strong>Kapasitas slot: <?php echo (int) $tot['terisi'] . '/' . (int) $tot['slot']; ?> &middot; sisa <?php echo (int) $tot['sisa']; ?> slot</strong>
+			</div>
+
+			<?php
+			echo KGTK_Admin::progress( $tot['persen'], $tot['penuh'] );
+			echo KGTK_Admin::chips( $kelas );
+			?>
+
+			<?php if ( $tot['lain'] > 0 ) : ?>
+				<p class="kgtk-muted kgtk-lain">Peran lain (panitia, fasilitator, pengajar, narasumber, penceramah): <?php echo (int) $tot['lain']; ?> orang. Tidak memakai slot.</p>
+			<?php endif; ?>
+
+			<div class="kgtk-share">
+				<input type="text" class="kgtk-input" readonly value="<?php echo esc_attr( $link ); ?>" aria-label="Link pendaftaran">
+				<button type="button" class="kgtk-btn kgtk-btn--ghost" data-copy="<?php echo esc_attr( $link ); ?>">Salin link</button>
+			</div>
 		</div>
 	</section>
 
-	<!-- Tabs Navigasi -->
+	<?php
+	$total_panitia_count = ! empty( $panitia ) ? count( $panitia ) : 0;
+	?>
+
+	<!-- Tabs Navigasi (1-Klik Penuh) -->
 	<div class="kgtk-tabs" role="tablist">
+		<button type="button" role="tab" class="kgtk-tab is-active" data-tab="kelola-peserta">
+			&#127979; Kelola <?php echo $is_acara ? 'Kategori' : 'Kelas'; ?> &amp; Peserta <small class="kgtk-tab-badge<?php echo $unassigned > 0 ? ' is-alert' : ''; ?>"><?php echo $unassigned > 0 ? (int) $unassigned . ' belum ada kelas' : (int) $total_pendaftar; ?></small>
+		</button>
 		<button type="button" role="tab" class="kgtk-tab" data-tab="peserta-ditetapkan">
 			&#128221; Peserta Ditetapkan <small class="kgtk-tab-badge" id="kgtk-tab-badge-undangan"><?php echo (int) $und_stats['sudah'] . '/' . (int) $und_stats['total']; ?></small>
 		</button>
 		<button type="button" role="tab" class="kgtk-tab" data-tab="panitia">
-			&#128100; Panitia <small class="kgtk-tab-badge" id="kgtk-tab-badge-panitia"><?php echo ! empty( $panitia ) ? count( $panitia ) : 0; ?></small>
+			&#128100; Panitia <small class="kgtk-tab-badge" id="kgtk-tab-badge-panitia"><?php echo (int) $total_panitia_count; ?></small>
 		</button>
 		<button type="button" role="tab" class="kgtk-tab" data-tab="tanda-terima">
 			&#128230; Tanda Terima
@@ -176,74 +206,56 @@ $pel_json = wp_json_encode( array(
 		</button>
 	</div>
 
-	<!-- Kartu Navigasi & Statistik Kelas (Selalu Tampil untuk Akses Cepat) -->
-	<?php
-	$pan_by_kelas   = array();
-	$pan_unassigned = 0;
-	if ( ! empty( $panitia ) ) {
-		foreach ( $panitia as $pan_item ) {
-			$kid = isset( $pan_item->kelas_id ) ? (int) $pan_item->kelas_id : 0;
-			if ( $kid > 0 && isset( $kelas_map[ $kid ] ) ) {
-				$pan_by_kelas[ $kid ] = isset( $pan_by_kelas[ $kid ] ) ? $pan_by_kelas[ $kid ] + 1 : 1;
-			} else {
-				$pan_unassigned++;
-			}
-		}
-	}
-	$total_panitia_count = ! empty( $panitia ) ? count( $panitia ) : 0;
-	$total_semua_anggota = $total_pendaftar + $total_panitia_count;
-	$total_semua_unassigned = $unassigned + $pan_unassigned;
-	?>
-	<div class="kgtk-card kgtk-kelola-box" style="margin-bottom:14px;">
+	<!-- Kartu Navigasi & Statistik Kelas (Kontekstual di Kelola Kelas & Lembar Absen) -->
+	<div class="kgtk-card kgtk-kelola-box" id="kgtk-class-switcher" style="margin-bottom:14px;">
 		<div class="kgtk-kelola-head">
 			<div>
-				<h2 class="kgtk-h2">Penempatan Kelas Peserta</h2>
-				<p class="kgtk-muted">Klik kotak kelas di bawah untuk melihat daftar peserta, panitia kelas, dan lembar absen.</p>
+				<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+					<h2 class="kgtk-h2" style="margin:0;">Penempatan Kelas Peserta</h2>
+					<span class="kgtk-switcher-context" id="kgtk-switcher-context" style="display:none;"></span>
+				</div>
+				<p class="kgtk-muted">Klik kotak kelas untuk memfilter, atau klik badge Pengajar untuk langsung melihat perannya.</p>
 			</div>
 			<div class="kgtk-kelola-head-badge">
-				<span class="kgtk-badge <?php echo $total_semua_unassigned > 0 ? 'is-alert' : 'is-open'; ?>">
-					<?php echo $total_semua_unassigned > 0 ? (int) $total_semua_unassigned . ' Belum Masuk Kelas' : 'Semua Terbagi Kelas'; ?>
+				<span class="kgtk-badge <?php echo $unassigned > 0 ? 'is-alert' : 'is-open'; ?>">
+					<?php echo $unassigned > 0 ? (int) $unassigned . ' Belum Masuk Kelas' : 'Semua Terbagi Kelas'; ?>
 				</span>
 			</div>
 		</div>
 
 		<!-- Kartu Statistik Cepat Filter -->
 		<div class="kgtk-stat-cards" style="margin-bottom:0;">
-			<div class="kgtk-scard is-active" data-filter="all" data-nama="Semua Pendaftar &amp; Panitia" data-desc="Menampilkan seluruh peserta dan panitia terdaftar pada kegiatan ini." role="button" tabindex="0" title="Klik untuk melihat semua pendaftar dan panitia">
-				<div class="kgtk-scard-num"><?php echo (int) $total_semua_anggota; ?></div>
-				<div class="kgtk-scard-label">&#128101; Total Pendaftar</div>
+			<div class="kgtk-scard is-active" data-filter="all" data-nama="Semua Peserta" data-desc="Menampilkan seluruh peserta dan pengajar/tim kelas terdaftar pada kegiatan ini." role="button" tabindex="0" title="Klik untuk melihat semua peserta">
+				<div class="kgtk-scard-num"><?php echo (int) $total_pendaftar; ?></div>
+				<div class="kgtk-scard-label">&#128101; Total Peserta</div>
 				<div style="font-size:11px;color:#64748b;margin-top:2px;">
-					<?php echo (int) $total_pendaftar; ?> Peserta &middot; <?php echo (int) $total_panitia_count; ?> Panitia
+					Di kelas: <?php echo (int) max( 0, $total_pendaftar - $unassigned ); ?> &middot; Belum ada kelas: <?php echo (int) $unassigned; ?>
 				</div>
 			</div>
 
-			<div class="kgtk-scard<?php echo $total_semua_unassigned > 0 ? ' is-warn' : ''; ?>" data-filter="0" data-nama="Belum Ada Kelas / Perlu Penempatan" data-desc="Daftar peserta dan panitia yang belum ditempatkan ke kelas manapun." role="button" tabindex="0" title="Klik untuk filter: Belum ada kelas">
-				<div class="kgtk-scard-num"><?php echo (int) $total_semua_unassigned; ?></div>
+			<div class="kgtk-scard<?php echo $unassigned > 0 ? ' is-warn' : ''; ?>" data-filter="0" data-nama="Belum Ada Kelas / Perlu Penempatan" data-desc="Daftar peserta yang belum ditempatkan ke kelas manapun." role="button" tabindex="0" title="Klik untuk filter: Belum ada kelas">
+				<div class="kgtk-scard-num"><?php echo (int) $unassigned; ?></div>
 				<div class="kgtk-scard-label">&#9888;&#65039; Belum Ada Kelas</div>
-				<?php if ( $total_semua_unassigned > 0 ) : ?>
+				<?php if ( $unassigned > 0 ) : ?>
 					<span class="kgtk-scard-pill">Perlu Penempatan</span>
 				<?php endif; ?>
 			</div>
 
 			<?php foreach ( $kelas as $k ) :
 				$peserta_slot = isset( $k->terisi ) ? (int) $k->terisi : 0;
-				$pan_count    = isset( $pan_by_kelas[ (int) $k->id ] ) ? (int) $pan_by_kelas[ (int) $k->id ] : 0;
 				$lain_count   = isset( $k->lain ) ? (int) $k->lain : 0;
 				$pct          = min( 100, round( $peserta_slot / max( 1, (int) $k->slot ) * 100 ) );
 			?>
-				<div class="kgtk-scard" data-filter="<?php echo (int) $k->id; ?>" data-nama="<?php echo esc_attr( $k->label ); ?>" data-slot="<?php echo (int) $peserta_slot . '/' . (int) $k->slot; ?>" data-panitia="<?php echo (int) $pan_count; ?>" data-lain="<?php echo (int) $lain_count; ?>" data-tanggal="<?php echo esc_attr( $k->tanggal_label ?? '' ); ?>" data-deadline="<?php echo esc_attr( $k->deadline_formatted ?? '' ); ?>" role="button" tabindex="0" title="Klik untuk membuka <?php echo esc_attr( $k->label ); ?>">
+				<div class="kgtk-scard" data-filter="<?php echo (int) $k->id; ?>" data-nama="<?php echo esc_attr( $k->label ); ?>" data-slot="<?php echo (int) $peserta_slot . '/' . (int) $k->slot; ?>" data-lain="<?php echo (int) $lain_count; ?>" data-tanggal="<?php echo esc_attr( $k->tanggal_label ?? '' ); ?>" data-deadline="<?php echo esc_attr( $k->deadline_formatted ?? '' ); ?>" role="button" tabindex="0" title="Klik untuk membuka <?php echo esc_attr( $k->label ); ?>">
 					<div class="kgtk-scard-num">
 						<?php echo (int) $peserta_slot; ?><small>/<?php echo (int) $k->slot; ?></small>
 					</div>
 					<div class="kgtk-scard-label">&#127979; <?php echo esc_html( $k->label ); ?></div>
-					<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:3px;">
-						<?php if ( $pan_count > 0 ) : ?>
-							<span style="font-size:10.5px;color:#0369a1;background:#e0f2fe;font-weight:600;padding:1px 6px;border-radius:4px;" title="<?php echo (int) $pan_count; ?> panitia mengurus kelas ini">&#128100; <?php echo (int) $pan_count; ?> Panitia</span>
-						<?php endif; ?>
-						<?php if ( $lain_count > 0 ) : ?>
-							<span style="font-size:10.5px;color:#b45309;background:#fef3c7;font-weight:600;padding:1px 6px;border-radius:4px;" title="<?php echo (int) $lain_count; ?> pengajar / non-peserta di kelas ini">+<?php echo (int) $lain_count; ?> Pengajar</span>
-						<?php endif; ?>
-					</div>
+					<?php if ( $lain_count > 0 ) : ?>
+						<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:5px;">
+							<button type="button" class="kgtk-scard-qbadge kgtk-scard-qbadge--lain" data-quick-kelas="<?php echo (int) $k->id; ?>" data-quick-role="lain" title="Klik untuk langsung menampilkan <?php echo (int) $lain_count; ?> pengajar/non-peserta di <?php echo esc_attr( $k->label ); ?>">+<?php echo (int) $lain_count; ?> Pengajar</button>
+						</div>
+					<?php endif; ?>
 					<?php if ( ! empty( $k->tanggal_label ) ) : ?>
 						<div style="font-size:11px;color:#0284c7;font-weight:600;margin-top:3px;pointer-events:none;">&#128197; <?php echo esc_html( $k->tanggal_label ); ?></div>
 					<?php endif; ?>
@@ -272,8 +284,8 @@ $pel_json = wp_json_encode( array(
 				<!-- Header Kelas Aktif (Bersih & Ringkas) -->
 				<div class="kgtk-active-kelas-header" id="kgtk-active-kelas-header">
 					<div class="kgtk-akh-left">
-						<h3 class="kgtk-akh-title" id="kgtk-akh-title">Semua Pendaftar &amp; Panitia</h3>
-						<span class="kgtk-akh-pill" id="kgtk-akh-badge-slot"><?php echo (int) $total_semua_anggota; ?> orang</span>
+						<h3 class="kgtk-akh-title" id="kgtk-akh-title">Semua Peserta</h3>
+						<span class="kgtk-akh-pill" id="kgtk-akh-badge-slot"><?php echo (int) $total_pendaftar; ?> orang</span>
 					</div>
 					<div class="kgtk-akh-actions">
 						<button type="button" class="kgtk-btn kgtk-btn--navy kgtk-akh-btn" id="kgtk-akh-btn-absen" style="display:none;" title="Buka dan cetak lembar presensi resmi untuk kelas ini">
@@ -298,9 +310,6 @@ $pel_json = wp_json_encode( array(
 						</button>
 						<button type="button" class="kgtk-seg-btn" data-role-filter="peserta">
 							Peserta <span class="kgtk-seg-cnt" id="kgtk-role-cnt-peserta">0</span>
-						</button>
-						<button type="button" class="kgtk-seg-btn" data-role-filter="panitia">
-							<span id="kgtk-role-lbl-panitia">Panitia</span> <span class="kgtk-seg-cnt" id="kgtk-role-cnt-panitia">0</span>
 						</button>
 						<button type="button" class="kgtk-seg-btn" data-role-filter="lain">
 							Pengajar <span class="kgtk-seg-cnt" id="kgtk-role-cnt-lain">0</span>
@@ -481,122 +490,6 @@ $pel_json = wp_json_encode( array(
 										</td>
 									</tr>
 								<?php endforeach; ?>
-
-								<?php
-								// Tampilkan juga panitia yang terdaftar/ditempatkan pada kegiatan ini di dalam tabel
-								if ( ! empty( $panitia ) ) :
-									foreach ( $panitia as $pan ) :
-										$pan_kelas_id = isset( $pan->kelas_id ) ? (int) $pan->kelas_id : 0;
-										if ( $pan_kelas_id > 0 && ! isset( $kelas_map[ $pan_kelas_id ] ) ) {
-											$pan_kelas_id = 0;
-										}
-										$search_text   = strtolower( $pan->nama . ' ' . $pan->nik . ' ' . ( $pan->nip ?? '' ) . ' ' . ( $pan->jabatan ?? '' ) . ' ' . $pan->sekolah . ' ' . ( $pan->hp ?? '' ) . ' panitia' );
-										$is_unassigned = ( 0 === $pan_kelas_id );
-										$wa_num        = preg_replace( '/^0/', '62', preg_replace( '/\D/', '', (string) ( $pan->hp ?? '' ) ) );
-										$label_k       = isset( $kelas_map[ $pan_kelas_id ] ) ? $kelas_map[ $pan_kelas_id ] : ( $is_unassigned ? 'Umum / Belum Ada Kelas' : 'Kelas ' . $pan_kelas_id );
-										$nama_lengkap_tampil = KGTK_Helpers::format_nama_gelar( $pan );
-										$pan_bio_json  = wp_json_encode(
-											array(
-												'id'                 => (int) $pan->id,
-												'nama'               => $pan->nama,
-												'nama_lengkap'       => $nama_lengkap_tampil,
-												'gelar_depan'        => ! empty( $pan->gelar_depan ) ? $pan->gelar_depan : '-',
-												'gelar_belakang'     => ! empty( $pan->gelar_belakang ) ? $pan->gelar_belakang : '-',
-												'nik'                => $pan->nik,
-												'tempat_lahir'       => ! empty( $pan->tempat_lahir ) ? $pan->tempat_lahir : '',
-												'tanggal_lahir'      => ! empty( $pan->tanggal_lahir ) ? $pan->tanggal_lahir : '',
-												'jenis_kelamin'      => ! empty( $pan->jenis_kelamin ) ? $pan->jenis_kelamin : '',
-												'alamat'             => ! empty( $pan->alamat ) ? $pan->alamat : '',
-												'alamat_instansi'    => ! empty( $pan->alamat_instansi ) ? $pan->alamat_instansi : '',
-												'pangkat_golongan'   => ! empty( $pan->pangkat_golongan ) ? $pan->pangkat_golongan : '',
-												'agama'              => ! empty( $pan->agama ) ? $pan->agama : '',
-												'pendidikan'         => ! empty( $pan->pendidikan ) ? $pan->pendidikan : '',
-												'bank'               => ! empty( $pan->bank ) ? $pan->bank : '',
-												'rekening'           => ! empty( $pan->rekening ) ? $pan->rekening : '',
-												'npwp'               => ! empty( $pan->npwp ) ? $pan->npwp : '',
-												'pengalaman_jabatan' => ! empty( $pan->pengalaman_jabatan ) ? $pan->pengalaman_jabatan : '',
-												'nuptk'              => ! empty( $pan->nuptk ) ? $pan->nuptk : '',
-												'nip'                => ! empty( $pan->nip ) ? $pan->nip : '',
-												'simpkb'             => ! empty( $pan->simpkb ) ? $pan->simpkb : '',
-												'sekolah'            => $pan->sekolah ?? '',
-												'instansi'           => $pan->sekolah ?? '',
-												'kabkota'            => ! empty( $pan->kabkota ) ? $pan->kabkota : '',
-												'peran'              => 'Panitia',
-												'jenis_gtk'          => $pan->jabatan ?: ( ! empty( $pan->jenis_gtk ) ? $pan->jenis_gtk : 'Panitia Pelaksana' ),
-												'jabatan'            => $pan->jabatan ?: ( ! empty( $pan->jenis_gtk ) ? $pan->jenis_gtk : 'Panitia Pelaksana' ),
-												'kelas_id'           => $pan_kelas_id,
-												'kelas_label'        => $label_k,
-												'hp'                 => ! empty( $pan->hp ) ? $pan->hp : '',
-												'email'              => ! empty( $pan->email ) ? $pan->email : '',
-												'email_belajar'      => '',
-												'created_at'         => ! empty( $pan->created_at ) ? $pan->created_at : '',
-												'pelatihan'          => $p->nama,
-												'pelatihan_kode'     => $p->kode,
-												'pelatihan_tgl'      => $tgl,
-												'pelatihan_lok'      => $lok,
-												'pelatihan_kabkota'  => isset( $p->kabkota ) ? $p->kabkota : '',
-												'pdf_url'            => KGTK_Export::biodata_pdf_url( $pan->id ),
-											)
-										);
-								?>
-									<tr data-id="<?php echo (int) $pan->id; ?>" data-kelas="<?php echo (int) $pan_kelas_id; ?>" data-peran="panitia" data-is-panitia="1" data-search="<?php echo esc_attr( $search_text ); ?>" data-biodata="<?php echo esc_attr( $pan_bio_json ); ?>" data-json="<?php echo esc_attr( $pan_bio_json ); ?>"<?php echo $is_unassigned ? ' class="is-row-unassigned"' : ''; ?>>
-										<td class="c-no"><input type="checkbox" class="kgtk-ps-check" value="<?php echo (int) $pan->id; ?>" aria-label="Pilih <?php echo esc_attr( $nama_lengkap_tampil ); ?>"></td>
-										<td class="c-no"><span class="kgtk-row-num"><?php echo (int) $no++; ?>.</span></td>
-										<td>
-											<div class="kgtk-guru-cell">
-												<strong class="kgtk-guru-nama">
-													<a href="#" class="kgtk-link-biodata" data-view-bio title="Klik untuk lihat biodata panitia"><?php echo esc_html( $nama_lengkap_tampil ); ?></a>
-													<span class="kgtk-badge" style="background:#fef3c7;color:#92400e;border:1px solid #fde68a;font-size:11px;padding:2px 8px;border-radius:4px;margin-left:4px;display:inline-flex;align-items:center;gap:3px;vertical-align:middle;" title="Panitia Pelaksana">
-														&#128100; Panitia (<?php echo esc_html( $pan->jabatan ?: 'Pelaksana' ); ?>)
-													</span>
-												</strong>
-												<?php if ( ! empty( $pan->hp ) ) : ?>
-													<div class="kgtk-guru-kontak">
-														<a href="https://wa.me/<?php echo esc_attr( $wa_num ); ?>" target="_blank" rel="noopener noreferrer" class="kgtk-wa-link" title="Kirim pesan WhatsApp">
-															<span class="kgtk-wa-icon">&#128172;</span> <?php echo esc_html( $pan->hp ); ?>
-														</a>
-													</div>
-												<?php endif; ?>
-											</div>
-										</td>
-										<td>
-											<div class="kgtk-nik-cell">
-												<?php if ( ! empty( $pan->nik ) && 0 !== strpos( $pan->nik, '99' ) ) : ?>
-													<code class="kgtk-nik-code"><?php echo esc_html( $pan->nik ); ?></code>
-													<button type="button" class="kgtk-copy-btn" data-copy-nik="<?php echo esc_attr( $pan->nik ); ?>" title="Salin NIK">&#128203;</button>
-												<?php else : ?>
-													<span class="kgtk-muted">-</span>
-												<?php endif; ?>
-											</div>
-											<?php if ( ! empty( $pan->nip ) && '-' !== $pan->nip ) : ?>
-												<div class="kgtk-muted" style="font-size:11px;margin-top:2px;">NIP: <?php echo esc_html( $pan->nip ); ?></div>
-											<?php endif; ?>
-										</td>
-										<td>
-											<div class="kgtk-sekolah-cell">
-												<span class="kgtk-sekolah-nama"><?php echo esc_html( $pan->sekolah ?? '-' ); ?></span>
-												<?php if ( ! empty( $pan->kabkota ) ) : ?>
-													<div class="kgtk-kab-tag">&#128205; <?php echo esc_html( $pan->kabkota ); ?></div>
-												<?php endif; ?>
-											</div>
-										</td>
-										<td>
-											<select class="kgtk-input kgtk-pan-kelas-select" data-pan-id="<?php echo (int) $pan->id; ?>" style="min-width:140px;height:32px;padding:3px 6px;font-size:12px;font-weight:600;color:<?php echo $pan_kelas_id > 0 ? '#1e40af' : '#92400e'; ?>;background:<?php echo $pan_kelas_id > 0 ? '#eff6ff' : '#fffbeb'; ?>;border-color:<?php echo $pan_kelas_id > 0 ? '#bfdbfe' : '#fde68a'; ?>;">
-												<option value="0" <?php selected( 0, $pan_kelas_id ); ?>>&#9888;&#65039; Belum Ada Kelas</option>
-												<?php foreach ( $kelas as $k_opt ) : ?>
-													<option value="<?php echo (int) $k_opt->id; ?>" <?php selected( (int) $k_opt->id, $pan_kelas_id ); ?>>&#127979; <?php echo esc_html( $k_opt->label ); ?></option>
-												<?php endforeach; ?>
-											</select>
-										</td>
-										<td style="text-align:center;">
-											<div class="kgtk-row-actions" style="display:inline-flex;gap:4px;align-items:center;justify-content:center;">
-												<button type="button" class="kgtk-iconbtn kgtk-iconbtn--view" data-view-bio title="Lihat Biodata Panitia">&#128065;</button>
-												<button type="button" class="kgtk-iconbtn kgtk-iconbtn--edit" data-edit-panitia-pelatihan="<?php echo (int) $pan->id; ?>" title="Edit Data Panitia">&#9998;</button>
-												<button type="button" class="kgtk-iconbtn kgtk-iconbtn--del" data-del-panitia-pelatihan="<?php echo (int) $pan->id; ?>" data-nama="<?php echo esc_attr( $pan->nama ); ?>" title="Hapus dari susunan panitia">&#128465;&#65039;</button>
-											</div>
-										</td>
-									</tr>
-								<?php endforeach; endif; ?>
 							</tbody>
 						</table>
 					</div>
